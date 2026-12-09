@@ -65,3 +65,4 @@ cd frontend && npm install && npm run build
 ## Change log
 
 - 2026-12-09: `STATUS.md` created; completion plan opened at `docs/superpowers/plans/2026-12-09-marketplus-completion.md`
+- 2026-12-09: Added `docs/runbook-finetune.md` (local-only, docs/ gitignored); `pdf-inspection/` added to .gitignore
