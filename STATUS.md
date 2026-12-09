@@ -1,7 +1,7 @@
 # MarketPulse — Live Status
 
 _Last updated: 2026-12-09_
-_Current focus: Part A prep — initial status tracker + runbook_
+_Current focus: Part C — Phase 9 CI workflow_
 
 ## TL;DR
 
@@ -19,7 +19,7 @@ Phases 0–7 of the master plan are committed and tested. Phase 8 (Next.js dashb
 | 5 Hybrid RAG | Qdrant + BM25 + rerank | ✅ | ✅ | ⬜ | auto-seeds from `SEED_CORPUS` on critic startup |
 | 6 Backtest | walk-forward + Sharpe + drawdown | ✅ | ✅ | ⬜ | runs on fixture data in tests |
 | 7 Lambda | handler + SAM template | ✅ | ✅ | — | out of scope for local-complete |
-| 8 Frontend | Next.js 15 dashboard | 🟡 | 🟡 | ⬜ | **uncommitted — next up** |
+| 8 Frontend | Next.js 15 dashboard | ✅ | ✅ | ⬜ | committed; frontend build + type-check green |
 | 9 CI/CD | GitHub Actions lint + test | 🔴 | — | — | **not started** |
 | 10 Polish | ADRs + interview doc | 🔴 | — | — | optional post-core |
 
@@ -28,7 +28,8 @@ Legend: ✅ done · 🟡 partial/uncommitted · 🔴 not started · ⬜ pending 
 ## What works right now
 
 - `uv sync --all-packages` → clean install
-- `uv run pytest -q` → (to be re-verified during Batch B)
+- `uv run pytest -q` → 199 passed in 53.20s
+- `cd frontend && npm run build` → compiled successfully
 - Individual service `/health` endpoints in Docker (last verified during Phase 0)
 
 ## What's pending
@@ -66,3 +67,4 @@ cd frontend && npm install && npm run build
 
 - 2026-12-09: `STATUS.md` created; completion plan opened at `docs/superpowers/plans/2026-12-09-marketplus-completion.md`
 - 2026-12-09: Added `docs/runbook-finetune.md` (local-only, docs/ gitignored); `pdf-inspection/` added to .gitignore
+- 2026-12-09: Phase 8 committed (Next.js 15 dashboard + api_gateway routes); frontend builds clean; pytest 199 passing

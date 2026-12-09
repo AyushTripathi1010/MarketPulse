@@ -1,0 +1,17 @@
+/* Tailwind base + components + utilities. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Set the dark-by-default page background here so it covers areas the
+ * Tailwind theme color doesn't reach (e.g. <html> margins). */
+html,
+body {
+  background: #0a0e27;
+  color: #e2e8f0;
+}
+
+/* Smooth-scroll for any in-page navigation. */
+html {
+  scroll-behavior: smooth;
+}

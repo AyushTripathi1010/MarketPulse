@@ -1,0 +1,15 @@
+# Next.js + frontend-specific ignores.
+# Most are also covered by the root .gitignore, but having them here too
+# lets `cd frontend && git clean` work without polluting other directories.
+node_modules/
+.next/
+out/
+.vercel/
+.env*.local
+next-env.d.ts
+*.tsbuildinfo
+
+# IDE / OS
+.DS_Store
+.vscode/
+.idea/
