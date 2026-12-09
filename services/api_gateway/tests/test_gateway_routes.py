@@ -13,10 +13,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-
 from api_gateway import main as gw_main
 from api_gateway.main import app
+from fastapi.testclient import TestClient
 
 
 # ---------------------------------------------------------------------------

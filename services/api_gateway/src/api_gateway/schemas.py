@@ -7,9 +7,9 @@ about the public API contract lives here.
 from __future__ import annotations
 
 from datetime import datetime
-from pydantic import BaseModel, Field
 
 from marketplus_shared.models import Critique, Forecast
+from pydantic import BaseModel, Field
 
 
 class LatestForecastRequest(BaseModel):

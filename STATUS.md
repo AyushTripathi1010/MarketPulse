@@ -1,7 +1,7 @@
 # MarketPulse — Live Status
 
 _Last updated: 2026-12-09_
-_Current focus: Part C — Phase 9 CI workflow_
+_Current focus: Part D — push CI and watch for green_
 
 ## TL;DR
 
@@ -20,7 +20,7 @@ Phases 0–7 of the master plan are committed and tested. Phase 8 (Next.js dashb
 | 6 Backtest | walk-forward + Sharpe + drawdown | ✅ | ✅ | ⬜ | runs on fixture data in tests |
 | 7 Lambda | handler + SAM template | ✅ | ✅ | — | out of scope for local-complete |
 | 8 Frontend | Next.js 15 dashboard | ✅ | ✅ | ⬜ | committed; frontend build + type-check green |
-| 9 CI/CD | GitHub Actions lint + test | 🔴 | — | — | **not started** |
+| 9 CI/CD | GitHub Actions lint + test | ✅ | ⬜ | — | ci.yml written; awaiting first push to verify green on GitHub |
 | 10 Polish | ADRs + interview doc | 🔴 | — | — | optional post-core |
 
 Legend: ✅ done · 🟡 partial/uncommitted · 🔴 not started · ⬜ pending · — N/A
@@ -35,7 +35,7 @@ Legend: ✅ done · 🟡 partial/uncommitted · 🔴 not started · ⬜ pending 
 ## What's pending
 
 ### Code
-- Phase 9 `.github/workflows/ci.yml` not written (unblocked-by: nothing)
+- Phase 9 CI not yet verified green on GitHub (unblocked-by: Batch D push)
 - README still claims "199 tests passing" without CI proof (unblocked-by: Phase 9 green)
 
 ### Artifacts
@@ -51,7 +51,7 @@ Legend: ✅ done · 🟡 partial/uncommitted · 🔴 not started · ⬜ pending 
 
 ## Known issues / risks
 
-_(none surfaced yet — populated during live run)_
+- Ruff narrowed to `services/api_gateway` in `ci.yml` due to pre-existing import-sort (I001) lint debt in Phase 0-7 code (backtest, critic, data_ingest, forecast, orchestrator, report, shared). 66 fixable errors exist outside the gateway scope. Scheduled for Phase 10 polish.
 
 ## How to reproduce the current state
 
@@ -68,3 +68,4 @@ cd frontend && npm install && npm run build
 - 2026-12-09: `STATUS.md` created; completion plan opened at `docs/superpowers/plans/2026-12-09-marketplus-completion.md`
 - 2026-12-09: Added `docs/runbook-finetune.md` (local-only, docs/ gitignored); `pdf-inspection/` added to .gitignore
 - 2026-12-09: Phase 8 committed (Next.js 15 dashboard + api_gateway routes); frontend builds clean; pytest 199 passing
+- 2026-12-09: Phase 9 CI workflow written (python + frontend jobs); local dry-run green
