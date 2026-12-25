@@ -34,11 +34,29 @@ class HealthResponse(BaseModel):
 # Market regime — the Critic agent's classification of current conditions.
 # ----------------------------------------------------------------------------
 class RegimeLabel(StrEnum):
-    """Three discrete market regimes. Mutually exclusive."""
+    """Market regimes classified by the critic.
 
+    Two generations coexist:
+
+    - **Direction regimes (v1, legacy):** BULL / BEAR / SIDEWAYS. Produced by
+      the original Phi-3 direction classifier (33% accuracy, deprecated).
+      Retained because the Phase 5 RAG seed corpus is tagged with these.
+
+    - **Volatility regimes (v2, current):** VOL_LOW / VOL_MED / VOL_HIGH.
+      Produced by the vol-regime Phi-3 classifier after the pivot. Based on
+      per-ticker terciles of forward 20-day realized volatility — a target
+      with known predictable structure (vol clustering / ARCH effects).
+    """
+
+    # v1 (legacy — kept for RAG seed-corpus backward compat)
     BULL = "bull"
     BEAR = "bear"
     SIDEWAYS = "sideways"
+
+    # v2 (current)
+    VOL_LOW = "vol_low"
+    VOL_MED = "vol_med"
+    VOL_HIGH = "vol_high"
 
 
 class Regime(BaseModel):

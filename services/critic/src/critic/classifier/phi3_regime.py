@@ -164,3 +164,103 @@ def classify(
         confidence=confidence,
         classified_at=datetime.now(UTC),
     )
+
+
+# ---------------------------------------------------------------------------
+# v2: Vol-regime classifier (added during Phase 4 pivot).
+# Keep direction-regime code above intact for backward compatibility with
+# the Phase 5 RAG seed corpus.
+# ---------------------------------------------------------------------------
+
+# Vol-regime instruction prompt. MUST match the notebook's Cell 8 PROMPT
+# verbatim — the fine-tuned model was trained on this exact string.
+PROMPT_TEMPLATE_VOL = (
+    "Classify the volatility regime for the next 20 trading days given "
+    "the following snapshot, as one of: vol_low, vol_med, vol_high.\n\n"
+    "Ticker: {ticker}\n"
+    "5-day return: {return_5d:+.2%}\n"
+    "20-day return: {return_20d:+.2%}\n"
+    "20-day realized volatility: {vol_20d:.4f}\n"
+    "RSI(14): {rsi_14:.1f}\n"
+    "Sentiment(24h): {sentiment_24h:.2f}\n\n"
+    "Answer with one of: vol_low, vol_med, vol_high.\n"
+    "Answer: "
+)
+
+
+def _parse_vol_label(raw: str) -> RegimeLabel:
+    """Extract vol_low | vol_med | vol_high from model output.
+
+    Falls back to VOL_MED if the model emits something unparseable
+    (same graceful-degradation pattern as the direction parser).
+    """
+    text = raw.lower()
+    # Order matters: match the full labels, not substrings.
+    match = re.search(r"\b(vol_low|vol_med|vol_high)\b", text)
+    if not match:
+        logger.warning("phi3_vol_regime: unparseable output %r — defaulting to vol_med", raw[:120])
+        return RegimeLabel.VOL_MED
+    return RegimeLabel(match.group(1))
+
+
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=2, min=2, max=10),
+    retry=retry_if_exception_type((RegimeClassifierError, ConnectionError, TimeoutError)),
+    reraise=True,
+)
+def classify_vol(
+    snapshot: MarketSnapshot,
+    *,
+    hf_api_key: str,
+    model_id: str,
+    max_new_tokens: int = 10,
+) -> Regime:
+    """Ask the fine-tuned Phi-3 vol-regime model to classify current vol.
+
+    Same contract as `classify()`, but calls the v2 vol-regime model and
+    returns one of VOL_LOW / VOL_MED / VOL_HIGH.
+    """
+    from huggingface_hub import InferenceClient
+
+    client = InferenceClient(token=hf_api_key)
+    prompt = PROMPT_TEMPLATE_VOL.format(
+        ticker=snapshot.ticker,
+        return_5d=snapshot.return_5d,
+        return_20d=snapshot.return_20d,
+        vol_20d=snapshot.vol_20d,
+        rsi_14=snapshot.rsi_14,
+        sentiment_24h=snapshot.sentiment_24h,
+    )
+
+    try:
+        response = client.text_generation(
+            prompt=prompt,
+            model=model_id,
+            max_new_tokens=max_new_tokens,
+            temperature=0.1,
+            do_sample=False,
+        )
+    except Exception as e:
+        raise RegimeClassifierError(
+            f"HF Inference API failed for vol model={model_id!r}: {e}"
+        ) from e
+
+    label = _parse_vol_label(response or "")
+    matched = bool(re.search(r"\b(vol_low|vol_med|vol_high)\b", (response or "").lower()))
+    confidence = 0.85 if matched else 0.5
+
+    return Regime(
+        label=label,
+        confidence=confidence,
+        classified_at=datetime.now(UTC),
+    )
+
+
+def stub_vol_regime(ticker: str) -> Regime:
+    """Deterministic fallback for vol regime when no HF_API_KEY configured."""
+    return Regime(
+        label=RegimeLabel.VOL_MED,
+        confidence=0.5,
+        classified_at=datetime.now(UTC),
+    )

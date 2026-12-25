@@ -26,6 +26,11 @@ class Settings(BaseSettings):
         default="marketplus/phi3-regime-classifier",
         alias="HF_REGIME_MODEL_ID",
     )
+    hf_vol_regime_model_id: str = Field(
+        default="", alias="HF_VOL_REGIME_MODEL_ID",
+        description="HF Hub repo of the v2 vol-regime classifier. "
+                    "Takes precedence over hf_regime_model_id when set.",
+    )
 
     # Phase 5 — Hybrid RAG. Models used at retrieve-time via HF Inference API.
     # Both default to the bge family (state-of-the-art on free tier).

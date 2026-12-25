@@ -28,6 +28,9 @@ from critic.classifier.phi3_regime import (
     MarketSnapshot,
     RegimeClassifierError,
     classify as classify_regime,
+    classify_vol,
+    stub_regime,
+    stub_vol_regime,
 )
 from critic.config import settings
 from critic.judge.groq_critic import CriticLLMError, judge, stub_critique
@@ -139,6 +142,14 @@ def _maybe_classify_regime(snapshot_dict: dict | None) -> Regime | None:
         return None
 
     try:
+        # v2 vol-regime classifier takes precedence when configured.
+        if settings.hf_vol_regime_model_id:
+            return classify_vol(
+                snapshot,
+                hf_api_key=settings.hf_token,
+                model_id=settings.hf_vol_regime_model_id,
+            )
+        # Fallback to v1 direction classifier.
         return classify_regime(
             snapshot,
             hf_api_key=settings.hf_token,
