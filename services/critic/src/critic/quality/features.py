@@ -74,25 +74,13 @@ def build_feature_vector(
     t : datetime
         Time of the forecast. Used ONLY for calendar features.
     """
-    # Safe denominators
     denom_price = max(abs(forecast.predicted_price), 1e-9)
-    denom_last = max(abs(forecast.predicted_price - (forecast.predicted_price - forecast.confidence_low) - 0), 1e-9)
-    # last_close isn't on Forecast; the training pipeline includes it in the
-    # labeled parquet row. At inference time the caller passes forecast.predicted_price
-    # and knows last_close separately — we proxy point_vs_last with 0 here and
-    # the caller supplements if needed (documented in the module).
-    # Simpler: approximate last_close = p50 minus mean half-width. Better: pass it in.
-    # For correctness at inference, callers should pass last_close via a monkeypatch
-    # or by including it in Forecast. We keep this internally computed to avoid
-    # breaking the shared schema.
-
     interval_width_rel = (forecast.confidence_high - forecast.confidence_low) / denom_price
-    # point_vs_last_price_rel: in the training parquet it's computed with the
-    # true last_close. In production, the critic has last_close available in
-    # its calling context and should pass it in via a caller-side wrapper.
-    # For the pure-function contract here, we expose it as 0.0 if not available
-    # — Task 6's grader supplies a wrapper that computes it from fresh data.
-    point_vs_last_price_rel = 0.0  # overridden by caller wrapper (Task 6)
+
+    # point_vs_last_price_rel requires the true last_close, which isn't on
+    # Forecast. Pure feature-builder sets it to 0.0; the grader in
+    # forecast_quality.py overrides it with the real value before prediction.
+    point_vs_last_price_rel = 0.0
 
     attn = forecast.attention_weights or {}
 

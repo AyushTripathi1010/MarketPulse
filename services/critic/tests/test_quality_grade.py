@@ -1,13 +1,8 @@
 """Grader tests — threshold routing, stub fallback, feature-vector contract."""
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
-from pathlib import Path
 
-import pytest
-
-from critic.quality.features import FEATURE_ORDER
 from critic.quality.forecast_quality import (
     STUB_GRADE,
     _grade_from_probability,
@@ -45,12 +40,19 @@ def test_grade_from_probability_boundaries():
 
 
 def test_grade_forecast_returns_stub_when_model_missing(tmp_path, monkeypatch):
-    """When the model file does not exist, grader returns the stub."""
+    """When the model file does not exist, grader returns the stub.
+
+    Also resets the module-level `_model` / `_thresholds` cache so the test
+    doesn't inherit a loaded model from a prior test (defensive — currently
+    no test loads a real model, but prevents surprise coupling later).
+    """
     missing = tmp_path / "nonexistent.pkl"
     monkeypatch.setattr(
         "critic.quality.forecast_quality.settings.forecast_quality_model_path",
         str(missing),
     )
+    monkeypatch.setattr("critic.quality.forecast_quality._model", None)
+    monkeypatch.setattr("critic.quality.forecast_quality._thresholds", None)
     result = grade_forecast(
         _forecast(), _context(), [], analogue_hit_rate=0.0,
         t=datetime(2026, 1, 1, tzinfo=UTC), last_close=149.0,
