@@ -20,6 +20,8 @@ dependencies = [
     # Phase 4 dep: HF Inference API client (no torch/transformers needed at
     # runtime — heavy ML stays on Colab; inference is one HTTP call).
     "huggingface-hub>=0.25",
+    # Phase 4 ML: XGBoost meta-predictor for forecast quality grading
+    "xgboost>=2.0",                # forecast-quality meta-predictor (Phase 4 pivot)
     # Phase 5 deps — hybrid RAG (semantic + lexical + fusion):
     "qdrant-client>=1.11",         # vector DB client (supports in-memory mode for tests)
     "rank-bm25>=0.2",              # pure-Python BM25 lexical scorer (lightweight, no torch)
