@@ -66,5 +66,14 @@ class Settings(BaseSettings):
     # produces a working /critique without manual setup.
     seed_index_on_startup: bool = Field(default=True, alias="SEED_INDEX_ON_STARTUP")
 
+    forecast_quality_model_path: str = Field(
+        default="models/forecast_quality_xgb_v1.pkl",
+        alias="FORECAST_QUALITY_MODEL_PATH",
+    )
+    forecast_quality_thresholds_path: str = Field(
+        default="models/forecast_quality_thresholds.json",
+        alias="FORECAST_QUALITY_THRESHOLDS_PATH",
+    )
+
 
 settings = Settings()
