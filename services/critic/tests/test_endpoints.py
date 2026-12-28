@@ -51,7 +51,12 @@ def test_critique_stub_mode_no_key(
 def test_critique_calls_judge_when_key_present(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With a key, the endpoint should call judge() (mocked) and return its result."""
+    """With a key, the endpoint calls judge() (mocked) and the meta-grader overrides confidence.
+
+    The Groq judge returns 'LOW', but the forecast-quality grader stubs to
+    'MED' → 'MEDIUM' when no model artifact is present (the CI case). The
+    regime label from the judge is preserved.
+    """
     monkeypatch.setattr(main_module.settings, "groq_api_key", "fake")
 
     from datetime import UTC, datetime as _dt
@@ -71,9 +76,18 @@ def test_critique_calls_judge_when_key_present(
         )
 
     monkeypatch.setattr(main_module, "judge", _fake_judge)
+    # Ensure grader is in stub mode (no model artifact) → returns MED → MEDIUM.
+    monkeypatch.setattr(
+        "critic.quality.forecast_quality.settings.forecast_quality_model_path",
+        "/nonexistent/model.pkl",
+    )
+    monkeypatch.setattr("critic.quality.forecast_quality._model", None)
+    monkeypatch.setattr("critic.quality.forecast_quality._thresholds", None)
+
     r = client.post(
         "/critique", json={"forecast": _forecast_json(), "recent_news": []}
     )
     assert r.status_code == 200
-    assert r.json()["confidence"] == "LOW"
+    # Meta-grader stubs to MEDIUM (overrides Groq's LOW).
+    assert r.json()["confidence"] == "MEDIUM"
     assert r.json()["regime"]["label"] == "bear"

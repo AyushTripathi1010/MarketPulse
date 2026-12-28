@@ -34,6 +34,8 @@ from critic.classifier.phi3_regime import (
 )
 from critic.config import settings
 from critic.judge.groq_critic import CriticLLMError, judge, stub_critique
+from critic.quality.forecast_quality import ConfidenceGrade, grade_forecast
+from critic.quality.schemas import MarketContext
 from critic.rag.bm25_index import BM25Index
 from critic.rag.hybrid_retriever import HybridRetriever
 from critic.rag.indexer import populate_from_seed
@@ -160,6 +162,46 @@ def _maybe_classify_regime(snapshot_dict: dict | None) -> Regime | None:
         return None
 
 
+_NEUTRAL_MARKET_CONTEXT = MarketContext(
+    vix_level=18.0,
+    vix_change_5d=0.0,
+    spy_realized_vol_20d=0.012,
+    ticker_realized_vol_20d=0.025,
+    trend_strength=0.001,
+    trailing_cal_hit_rate_20=0.80,
+    trailing_cal_hit_rate_spy_20=0.80,
+)
+
+
+_GRADE_TO_CONFIDENCE: dict[ConfidenceGrade, str] = {
+    "HIGH": "HIGH",
+    "MED": "MEDIUM",
+    "LOW": "LOW",
+}
+
+
+def _grade_forecast_safely(req: "CritiqueRequest", analogues: list) -> str | None:
+    """Call the forecast-quality grader; return mapped confidence string.
+
+    Returns None if the grader raises — the caller falls back to the Groq
+    judge's confidence. This mirrors the fail-soft pattern used by the
+    regime classifier.
+    """
+    try:
+        grade = grade_forecast(
+            req.forecast,
+            _NEUTRAL_MARKET_CONTEXT,
+            analogues,
+            analogue_hit_rate=0.5,  # placeholder until historical analogue retrievals are wired
+            t=req.forecast.predicted_at,
+            last_close=req.forecast.predicted_price,  # best-effort when request doesn't carry last_close
+        )
+    except Exception as e:  # noqa: BLE001 — grader is best-effort, never 500
+        logger.warning("forecast_quality grader failed, falling back to Groq confidence: %s", e)
+        return None
+    return _GRADE_TO_CONFIDENCE.get(grade)
+
+
 def _build_retrieval_query(
     forecast_ticker: str,
     snapshot_dict: dict | None,
@@ -252,6 +294,11 @@ def critique(req: CritiqueRequest) -> CritiqueResponse:
             detail=f"Critic LLM error: {e}",
         ) from e
 
-    # The judge currently returns Critique with analogues=[] (Phase 3 stub).
-    # Overlay the analogues we retrieved so the response is complete.
+    # Forecast-quality meta-predictor override (Phase 4 v3).
+    # When the XGBoost model is loaded, its grade drives Critique.confidence;
+    # Groq's judgment still produces the reasoning string.
+    meta_grade = _grade_forecast_safely(req, analogues)
+    if meta_grade is not None:
+        critique_result = critique_result.model_copy(update={"confidence": meta_grade})
+
     return critique_result.model_copy(update={"analogues": analogues})
