@@ -71,7 +71,8 @@ htmlcov/
 /models/
 /checkpoints/
 /mlruns/
-/lightning_logs/        # Lightning Trainer dumps hparams.yaml + version_N/ here
+# Lightning Trainer dumps hparams.yaml + version_N/ here
+/lightning_logs/
 /wandb/
 *.pt
 *.pth

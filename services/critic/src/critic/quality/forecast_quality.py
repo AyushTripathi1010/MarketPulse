@@ -81,9 +81,16 @@ def grade_forecast(
         forecast, context, analogues,
         analogue_hit_rate=analogue_hit_rate, t=t,
     )
-    # Override point_vs_last with the real value now that caller provided last_close.
-    denom = max(abs(last_close), 1e-9)
-    fv["point_vs_last_price_rel"] = (forecast.predicted_price - last_close) / denom
+    # Override point_vs_last with the real value. If last_close is NaN
+    # (caller doesn't know the true last close — see CritiqueRequest.last_close
+    # docs), propagate NaN so XGBoost's native missing-value handling applies
+    # rather than silently zeroing a trained-on feature.
+    import math
+    if math.isnan(last_close):
+        fv["point_vs_last_price_rel"] = float("nan")
+    else:
+        denom = max(abs(last_close), 1e-9)
+        fv["point_vs_last_price_rel"] = (forecast.predicted_price - last_close) / denom
 
     row = np.array([[fv[k] for k in FEATURE_ORDER]], dtype=np.float32)
     proba = float(model.predict_proba(row)[0, 1])

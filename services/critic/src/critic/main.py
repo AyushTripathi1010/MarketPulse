@@ -27,11 +27,9 @@ from marketplus_shared.models import HealthResponse, HistoricalAnalogue, Regime
 from critic.classifier.phi3_regime import (
     MarketSnapshot,
     RegimeClassifierError,
-    classify as classify_regime,
     classify_vol,
-    stub_regime,
-    stub_vol_regime,
 )
+from critic.classifier.phi3_regime import classify as classify_regime
 from critic.config import settings
 from critic.judge.groq_critic import CriticLLMError, judge, stub_critique
 from critic.quality.forecast_quality import ConfidenceGrade, grade_forecast
@@ -180,13 +178,21 @@ _GRADE_TO_CONFIDENCE: dict[ConfidenceGrade, str] = {
 }
 
 
-def _grade_forecast_safely(req: "CritiqueRequest", analogues: list) -> str | None:
+def _grade_forecast_safely(req: CritiqueRequest, analogues: list) -> str | None:
     """Call the forecast-quality grader; return mapped confidence string.
 
     Returns None if the grader raises — the caller falls back to the Groq
     judge's confidence. This mirrors the fail-soft pattern used by the
     regime classifier.
+
+    `last_close` comes from `req.last_close` when the orchestrator provides
+    it. When absent we pass NaN so XGBoost's native missing-value handling
+    takes over for `point_vs_last_price_rel` rather than silently zeroing
+    a trained-on feature by using `predicted_price` as a sentinel.
     """
+    import math
+
+    last_close = req.last_close if req.last_close is not None else math.nan
     try:
         grade = grade_forecast(
             req.forecast,
@@ -194,7 +200,7 @@ def _grade_forecast_safely(req: "CritiqueRequest", analogues: list) -> str | Non
             analogues,
             analogue_hit_rate=0.5,  # placeholder until historical analogue retrievals are wired
             t=req.forecast.predicted_at,
-            last_close=req.forecast.predicted_price,  # best-effort when request doesn't carry last_close
+            last_close=last_close,
         )
     except Exception as e:  # noqa: BLE001 — grader is best-effort, never 500
         logger.warning("forecast_quality grader failed, falling back to Groq confidence: %s", e)

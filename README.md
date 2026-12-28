@@ -4,7 +4,7 @@
 
 > It's not "I trained a model". It's "I built a system that trains, critiques, and retrains itself, with observability over every decision and a backtest that proves it on out-of-sample data."
 
-[![Tests](https://img.shields.io/badge/tests-37%20passing-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-215%20passing-brightgreen)]()
 [![Python](https://img.shields.io/badge/python-3.12-blue)]()
 [![Stack](https://img.shields.io/badge/stack-FastAPI%20%7C%20PyTorch%20%7C%20LangGraph%20%7C%20Next.js-orange)]()
 [![License](https://img.shields.io/badge/license-personal--portfolio-lightgrey)]()
@@ -163,12 +163,17 @@ This is built **incrementally over 8–10 weeks**, one phase per checkpoint. Com
 | 1 | Data layer (yFinance + Alpaca + pandas transforms + Parquet) | ✅ done |
 | 2 | TFT forecast model + MLflow tracking | ✅ done |
 | 3 | LangGraph orchestrator + Langfuse tracing | ✅ done |
-| 4 | Phi-3 QLoRA fine-tune for regime classification | ✅ done |
+| 4 | Critic ML — forecast-quality meta-predictor (XGBoost) | ✅ done (pivot) |
 | 5 | Hybrid RAG (Qdrant + BM25 + RRF + reranker) for the Critic agent | ✅ done |
 | 6 | Walk-forward backtesting module (Sharpe + drawdown + hit rate) | ✅ done |
-| 7 | AWS Lambda + EventBridge deployment | ✅ done — **190 tests passing** |
-| 8 | Next.js 15 dashboard on Vercel | ⏳ next |
-| 9 | GitHub Actions CI/CD | ⏳ |
+| 7 | AWS Lambda + EventBridge deployment | ✅ done |
+| 8 | Next.js 15 dashboard on Vercel | ✅ done |
+| 9 | GitHub Actions CI/CD (lint + test) | ✅ done |
+| 10 | Interview polish (ADRs, Q&A doc, demo video) | ⏳ next |
+
+Phase 4 pivot history: v1 Phi-3 direction classifier and v2 Phi-3 vol-regime classifier both reached chance accuracy (33% / 35%) on their respective 3-class targets at a 20-day horizon — direction and vol at that horizon aren't predictable from the 5-feature snapshot. Pivoted to an XGBoost forecast-quality meta-predictor that grades the TFT's own interval coverage (binary target, ~80% baseline, with a selective-prediction curve for actionable HIGH/MED/LOW). See `docs/superpowers/specs/2026-12-28-critic-forecast-quality-meta-design.md`.
+
+**Live status:** see [`STATUS.md`](STATUS.md) for the current reality (updated with every change).
 
 The git log is the receipt — daily commits show this is hand-built, phase by phase, not lifted from a template.
 

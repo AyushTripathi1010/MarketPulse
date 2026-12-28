@@ -24,6 +24,12 @@ class CritiqueRequest(BaseModel):
     # tune the classifier — keeping it loose at the HTTP boundary means
     # orchestrator updates don't require lock-step critic-schema changes.
     snapshot: dict[str, str | float] | None = None
+    # Price at prediction time t, used by the forecast-quality grader to compute
+    # `point_vs_last_price_rel = (predicted_price - last_close) / last_close`.
+    # Optional for backward compat with existing orchestrator calls. When None,
+    # the grader passes NaN for this feature so XGBoost's native missing-value
+    # handling kicks in rather than silently zeroing a trained-on feature.
+    last_close: float | None = None
 
 
 # The response is the shared Critique model.
