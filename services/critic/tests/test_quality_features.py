@@ -100,3 +100,72 @@ def test_day_of_week_is_integer_0_to_4():
             t=datetime(2026, 1, 5 + day, tzinfo=UTC),  # 2026-01-05 is a Monday
         )
         assert 0 <= fv["day_of_week"] <= 4
+
+
+# ---------------------------------------------------------------------------
+# is_month_end — must fire only on the last 3 business days of the month
+# ---------------------------------------------------------------------------
+def _fv_on(t: datetime) -> dict[str, float]:
+    return build_feature_vector(
+        _sample_forecast(), _sample_context(), _sample_analogues(),
+        analogue_hit_rate=0.67, t=t,
+    )
+
+
+def test_is_month_end_fires_on_final_3_business_days_of_january_2026():
+    # Jan 2026: last 3 business days are Wed Jan 28, Thu Jan 29, Fri Jan 30.
+    # (Jan 31 is a Saturday.)
+    for day in (28, 29, 30):
+        fv = _fv_on(datetime(2026, 1, day, tzinfo=UTC))
+        assert fv["is_month_end"] == 1.0, f"expected EOM on 2026-01-{day}"
+
+
+def test_is_month_end_is_false_before_last_3_bdays_of_january_2026():
+    # Jan 27 (Tue) is the 4th-last business day — should NOT fire.
+    fv = _fv_on(datetime(2026, 1, 27, tzinfo=UTC))
+    assert fv["is_month_end"] == 0.0
+
+
+def test_is_month_end_false_mid_month():
+    # Mid-month → not EOM
+    for day in (1, 7, 14, 20):
+        fv = _fv_on(datetime(2026, 1, day, tzinfo=UTC))
+        assert fv["is_month_end"] == 0.0
+
+
+def test_is_month_end_handles_february_short_month():
+    # Feb 2026 last 3 business days: Wed Feb 25, Thu Feb 26, Fri Feb 27.
+    for day in (25, 26, 27):
+        fv = _fv_on(datetime(2026, 2, day, tzinfo=UTC))
+        assert fv["is_month_end"] == 1.0
+    # Feb 24 (Tue) is the 4th-last — should NOT fire.
+    assert _fv_on(datetime(2026, 2, 24, tzinfo=UTC))["is_month_end"] == 0.0
+
+
+def test_is_month_end_fires_on_last_day_even_if_weekend():
+    # Jan 31 2026 is a Saturday — anchors to the next weekday (Mon Feb 2),
+    # which is in a different month, so the flag must fire.
+    fv = _fv_on(datetime(2026, 1, 31, tzinfo=UTC))
+    assert fv["is_month_end"] == 1.0
+
+
+def test_is_month_end_older_coarse_proxy_would_misfire():
+    """Regression: the old `t.day >= 26` proxy fired on Jan 26 (Mon) — 5th-last business day.
+
+    The fixed implementation must NOT fire there.
+    """
+    fv = _fv_on(datetime(2026, 1, 26, tzinfo=UTC))
+    assert fv["is_month_end"] == 0.0
+
+
+def test_build_feature_vector_handles_nan_analogue_hit_rate():
+    """Grader passes NaN when hit rate is undefined — must not crash."""
+    fv = build_feature_vector(
+        _sample_forecast(), _sample_context(), _sample_analogues(),
+        analogue_hit_rate=float("nan"), t=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    import math
+    assert math.isnan(fv["rag_analogue_hit_rate"])
+    # All other keys must still be present and numeric.
+    for key in [k for k in fv if k != "rag_analogue_hit_rate"]:
+        assert isinstance(fv[key], (int, float))

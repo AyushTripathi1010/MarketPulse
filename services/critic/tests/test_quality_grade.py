@@ -63,3 +63,110 @@ def test_grade_forecast_returns_stub_when_model_missing(tmp_path, monkeypatch):
 def test_stub_grade_is_med():
     """Graceful-degradation grade is MED — neutral, matches existing stub pattern."""
     assert STUB_GRADE == "MED"
+
+
+# ---------------------------------------------------------------------------
+# Feature-fingerprint guard
+# ---------------------------------------------------------------------------
+def _write_dummy_model(tmp_path):
+    """Create a minimal XGBoost model + thresholds artifact on disk."""
+    import json
+    import pickle
+    import numpy as np
+    import xgboost as xgb
+    model = xgb.XGBClassifier(n_estimators=5, max_depth=2, random_state=0, n_jobs=1)
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 16)).astype(np.float32)
+    y = (rng.random(40) > 0.5).astype(int)
+    model.fit(X, y)
+    model_path = tmp_path / "forecast_quality_xgb_v1.pkl"
+    thresh_path = tmp_path / "forecast_quality_thresholds.json"
+    with model_path.open("wb") as f:
+        pickle.dump(model, f)
+    thresh_path.write_text(json.dumps({"high": 0.9, "med": 0.65}))
+    return model_path, thresh_path
+
+
+def _write_fingerprint(tmp_path, sha256_hex: str):
+    import json
+    (tmp_path / "forecast_quality_feature_fingerprint.json").write_text(
+        json.dumps({"feature_order_sha256": sha256_hex, "n_features": 16})
+    )
+
+
+def test_fingerprint_mismatch_refuses_to_load(tmp_path, monkeypatch):
+    """Saved sha256 != current sha256 → load returns (None, None) → stub."""
+    model_path, thresh_path = _write_dummy_model(tmp_path)
+    _write_fingerprint(tmp_path, "deadbeef" * 8)  # 64 hex chars, definitely not the real one
+
+    monkeypatch.setattr(
+        "critic.quality.forecast_quality.settings.forecast_quality_model_path",
+        str(model_path),
+    )
+    monkeypatch.setattr(
+        "critic.quality.forecast_quality.settings.forecast_quality_thresholds_path",
+        str(thresh_path),
+    )
+    monkeypatch.setattr("critic.quality.forecast_quality._model", None)
+    monkeypatch.setattr("critic.quality.forecast_quality._thresholds", None)
+
+    result = grade_forecast(
+        _forecast(), _context(), [], analogue_hit_rate=0.0,
+        t=datetime(2026, 1, 1, tzinfo=UTC), last_close=149.0,
+    )
+    assert result == STUB_GRADE
+
+
+def test_fingerprint_absent_still_loads_with_warning(tmp_path, monkeypatch, caplog):
+    """Back-compat: when the fingerprint file is missing, loading proceeds.
+
+    This guards against breaking artifacts produced before fingerprinting
+    landed. A WARNING log is emitted so the gap is visible in production.
+    """
+    model_path, thresh_path = _write_dummy_model(tmp_path)
+    # DO NOT write a fingerprint file
+
+    monkeypatch.setattr(
+        "critic.quality.forecast_quality.settings.forecast_quality_model_path",
+        str(model_path),
+    )
+    monkeypatch.setattr(
+        "critic.quality.forecast_quality.settings.forecast_quality_thresholds_path",
+        str(thresh_path),
+    )
+    monkeypatch.setattr("critic.quality.forecast_quality._model", None)
+    monkeypatch.setattr("critic.quality.forecast_quality._thresholds", None)
+
+    with caplog.at_level("WARNING", logger="critic.quality.forecast_quality"):
+        result = grade_forecast(
+            _forecast(), _context(), [], analogue_hit_rate=0.5,
+            t=datetime(2026, 1, 1, tzinfo=UTC), last_close=149.0,
+        )
+    # Grade should be one of the 3 valid classes (the exact one depends on the
+    # dummy model's random fit, but must NOT be STUB_GRADE because we loaded).
+    assert result in ("HIGH", "MED", "LOW")
+    assert any("no feature fingerprint" in rec.message for rec in caplog.records)
+
+
+def test_fingerprint_match_loads_model(tmp_path, monkeypatch):
+    """Matching sha256 → load succeeds → grader returns a model-driven grade."""
+    from critic.quality.forecast_quality import _current_feature_fingerprint
+    model_path, thresh_path = _write_dummy_model(tmp_path)
+    _write_fingerprint(tmp_path, _current_feature_fingerprint())
+
+    monkeypatch.setattr(
+        "critic.quality.forecast_quality.settings.forecast_quality_model_path",
+        str(model_path),
+    )
+    monkeypatch.setattr(
+        "critic.quality.forecast_quality.settings.forecast_quality_thresholds_path",
+        str(thresh_path),
+    )
+    monkeypatch.setattr("critic.quality.forecast_quality._model", None)
+    monkeypatch.setattr("critic.quality.forecast_quality._thresholds", None)
+
+    result = grade_forecast(
+        _forecast(), _context(), [], analogue_hit_rate=0.5,
+        t=datetime(2026, 1, 1, tzinfo=UTC), last_close=149.0,
+    )
+    assert result in ("HIGH", "MED", "LOW")

@@ -9,7 +9,8 @@ for the 16-feature list and per-feature rationale.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from calendar import monthrange
+from datetime import datetime, timedelta
 
 from marketplus_shared.models import Forecast, HistoricalAnalogue
 
@@ -48,6 +49,36 @@ def _attn_top(attn: dict[str, float]) -> float:
 
 def _attn_sentiment_share(attn: dict[str, float]) -> float:
     return sum(v for k, v in attn.items() if "sentiment" in k.lower())
+
+
+def _is_last_n_business_days_of_month(t: datetime, n: int = 3) -> bool:
+    """True iff `t`'s date is among the last `n` business days (Mon-Fri) of its month.
+
+    Pure stdlib, no pandas. Works by enumerating all weekdays in the month
+    after `t`, then checking whether there are fewer than `n` of them. This
+    is the behaviour the feature's docstring already claimed; the prior
+    implementation (`t.day >= 26`) was a coarse ~5-day proxy that fired on
+    non-trading days too.
+    """
+    _, days_in_month = monthrange(t.year, t.month)
+    # Weekdays strictly after this date within the same month
+    future_weekdays = 0
+    for day in range(t.day + 1, days_in_month + 1):
+        dow = (datetime(t.year, t.month, day).weekday())  # 0..6
+        if dow < 5:  # Mon-Fri
+            future_weekdays += 1
+    # Count this day itself only if it is a weekday
+    is_weekday = t.weekday() < 5
+    if not is_weekday:
+        # Non-trading day — anchor to the next weekday for the flag's purpose.
+        # Walk forward to the next weekday; if it's past month-end, treat as EOM.
+        probe = t + timedelta(days=1)
+        while probe.weekday() >= 5 and probe.month == t.month:
+            probe = probe + timedelta(days=1)
+        if probe.month != t.month:
+            return True
+        return _is_last_n_business_days_of_month(probe, n=n)
+    return future_weekdays < n
 
 
 def build_feature_vector(
@@ -93,7 +124,7 @@ def build_feature_vector(
     dow = int(t.weekday())  # 0=Mon .. 6=Sun; we cap at 4 (Fri) for markets
     dow = min(dow, 4)
     # month-end flag: is this within the last 3 business days of the month?
-    is_month_end = int(t.day >= 26)
+    is_month_end = int(_is_last_n_business_days_of_month(t, n=3))
 
     return {
         "interval_width_rel": interval_width_rel,

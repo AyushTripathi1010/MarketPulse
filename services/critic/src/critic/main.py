@@ -32,8 +32,9 @@ from critic.classifier.phi3_regime import (
 from critic.classifier.phi3_regime import classify as classify_regime
 from critic.config import settings
 from critic.judge.groq_critic import CriticLLMError, judge, stub_critique
+from critic.quality.analogues import compute_analogue_hit_rate
+from critic.quality.context import MarketContextProvider, build_provider
 from critic.quality.forecast_quality import ConfidenceGrade, grade_forecast
-from critic.quality.schemas import MarketContext
 from critic.rag.bm25_index import BM25Index
 from critic.rag.hybrid_retriever import HybridRetriever
 from critic.rag.indexer import populate_from_seed
@@ -48,6 +49,7 @@ logger = logging.getLogger(__name__)
 _qdrant: QdrantStore | None = None
 _bm25: BM25Index | None = None
 _retriever: HybridRetriever | None = None
+_context_provider: MarketContextProvider | None = None
 
 
 @asynccontextmanager
@@ -62,7 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     So a no-key startup is essentially instant. A keyed startup pays the
     embedding cost once and amortizes it across every subsequent /critique.
     """
-    global _qdrant, _bm25, _retriever
+    global _qdrant, _bm25, _retriever, _context_provider
 
     logger.info(
         "critic starting. groq=%s phi3=%s rag_qdrant=%s reranker=%s",
@@ -97,6 +99,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         reranker_model_id=settings.rag_reranker_model_id,
         use_reranker=settings.use_reranker,
     )
+
+    # Forecast-quality MarketContext provider — Parquet when backfill data
+    # exists, else a logged-warning Stub that preserves the old neutral
+    # behaviour. No env toggle: the probe is purely file-presence.
+    _context_provider = build_provider(settings.market_context_data_dir)
 
     yield
 
@@ -160,17 +167,6 @@ def _maybe_classify_regime(snapshot_dict: dict | None) -> Regime | None:
         return None
 
 
-_NEUTRAL_MARKET_CONTEXT = MarketContext(
-    vix_level=18.0,
-    vix_change_5d=0.0,
-    spy_realized_vol_20d=0.012,
-    ticker_realized_vol_20d=0.025,
-    trend_strength=0.001,
-    trailing_cal_hit_rate_20=0.80,
-    trailing_cal_hit_rate_spy_20=0.80,
-)
-
-
 _GRADE_TO_CONFIDENCE: dict[ConfidenceGrade, str] = {
     "HIGH": "HIGH",
     "MED": "MEDIUM",
@@ -185,20 +181,40 @@ def _grade_forecast_safely(req: CritiqueRequest, analogues: list) -> str | None:
     judge's confidence. This mirrors the fail-soft pattern used by the
     regime classifier.
 
+    MarketContext comes from the `_context_provider` (set at startup). When
+    the provider or any downstream feature-compute raises, we return None and
+    let the Groq confidence stand; we do NOT fall back to a hard-coded
+    neutral context because hard-coded features defeat the model's
+    discrimination.
+
     `last_close` comes from `req.last_close` when the orchestrator provides
     it. When absent we pass NaN so XGBoost's native missing-value handling
     takes over for `point_vs_last_price_rel` rather than silently zeroing
     a trained-on feature by using `predicted_price` as a sentinel.
+
+    `analogue_hit_rate` is computed from the retrieved analogues' own
+    `outcome_24h_return` signs vs the TFT's predicted direction (see
+    `critic.quality.analogues.compute_analogue_hit_rate`). Returns NaN when
+    undefined so XGBoost's missing-value handling takes over.
     """
     import math
 
+    if _context_provider is None:
+        return None
+
     last_close = req.last_close if req.last_close is not None else math.nan
     try:
+        context = _context_provider.get(req.forecast.ticker, req.forecast.predicted_at)
+        hit_rate = compute_analogue_hit_rate(
+            predicted_price=req.forecast.predicted_price,
+            last_close=last_close,
+            analogues=analogues,
+        )
         grade = grade_forecast(
             req.forecast,
-            _NEUTRAL_MARKET_CONTEXT,
+            context,
             analogues,
-            analogue_hit_rate=0.5,  # placeholder until historical analogue retrievals are wired
+            analogue_hit_rate=hit_rate,
             t=req.forecast.predicted_at,
             last_close=last_close,
         )

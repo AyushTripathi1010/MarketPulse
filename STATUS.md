@@ -28,12 +28,15 @@ Legend: ✅ done · 🟡 partial · 🔴 not started · ⬜ pending · — N/A
 ## What works right now
 
 - `uv sync --all-packages` → clean install (xgboost 3.5.0 added to critic)
-- `uv run pytest -q` → **215 passed**
-- `cd frontend && npm run build` → compiled successfully
+- `uv run pytest -q` → **244 passed** (29 new tests covering the context provider, analogue hit-rate, business-day EOM flag, NaN handling, and fingerprint guard)
+- `cd frontend && npm run build` → compiled successfully; `npm run type-check` clean
 - `uv run ruff check services/api_gateway` → clean (CI scope)
-- `uv run python scripts/fetch_ohlcv_backfill.py` → 5 ticker parquet files + VIX
+- `uv run python scripts/fetch_ohlcv_backfill.py` → 5 ticker parquet files + VIX (already on disk)
 - GitHub Actions CI → both jobs green (verified in browser)
-- `/critique` endpoint returns `confidence="MEDIUM"` via grader stub when no model artifact present (graceful degradation)
+- `/critique` endpoint:
+    - When no model artifact: returns `confidence="MEDIUM"` via grader stub (graceful degradation).
+    - When artifact present: builds real `MarketContext` from parquet, computes real `analogue_hit_rate` from retrieved analogues, verifies feature fingerprint, returns `HIGH|MEDIUM|LOW` based on calibrated thresholds.
+- Notebook 04 end-to-end validated on synthetic 3800-row fixture (training→serving round-trip; fingerprint-mismatch refuse-to-load guard also verified).
 
 ## What's pending
 
@@ -101,3 +104,13 @@ curl -X POST http://localhost:8003/critique -d '{"forecast":{...},"recent_news":
 - 2026-12-28: Batch Q4 — `notebooks/04_forecast_quality_meta.ipynb` (18 cells, all 6 overfit/underfit diagnostics)
 - 2026-12-28: Batch Q5 — `/critique` endpoint routes confidence through grader (stub-safe); 215 pytest
 - 2026-12-28: Awaiting user sync-points UA (Colab TFT training) → UB (walk-forward inference) → UC (XGBoost notebook run) to produce the model artifact
+- 2026-12-28: **Pre-UC polish pass** — replaced hard-coded `_NEUTRAL_MARKET_CONTEXT` + `0.5` analogue-hit-rate placeholder with real providers. This is what raises expected accuracy from "stub-safe-only" to "genuinely learning from the TFT's structured miscalibration":
+    - `critic.quality.context` — `ParquetMarketContextProvider` reads VIX + OHLCV + optional tft_forecasts; `StubMarketContextProvider` + `build_provider` factory for graceful degradation when data missing.
+    - `critic.quality.analogues.compute_analogue_hit_rate` — honest directional-agreement computation; NaN when undefined so XGBoost's native missing-value handling applies (not a hardcoded 0.5).
+    - `features.is_month_end` — fixed to use actual last-3-business-days (was coarse `t.day >= 26` proxy that fired on non-trading days).
+    - `CritiqueRequest.last_close: float | None` added + NaN sentinel in grader when caller omits.
+    - `forecast_quality_feature_fingerprint.json` written by notebook 04 + verified at grader load time — stale model with drifted `FEATURE_ORDER` is refused (falls back to stub) rather than silently serving a mis-ordered feature vector.
+    - **Notebook 04 rewritten** to import `build_feature_vector` + `ParquetMarketContextProvider` + `compute_analogue_hit_rate` directly from the critic service — training-serving parity guaranteed by construction, not by remembering to keep two implementations in sync. NaN rather than 0 / 0.5 for unobservable RAG features at train time so the model learns the same "missing" branch it will hit at serve time.
+    - Frontend `RegimeLabel` TS union + `RegimeBadge` CLASSES extended for `vol_low|vol_med|vol_high`.
+    - Notebook validated end-to-end on synthetic 3800-row fixture: runs clean, writes artifacts, critic loads + grades with the artifact (training→serving round-trip verified). Fingerprint-mismatch guard also verified against real artifact.
+    - **244 pytest green** (was 215 — added 29 tests covering the new provider, analogue hit-rate, is_month_end, NaN handling, and fingerprint guard). Frontend type-check clean.

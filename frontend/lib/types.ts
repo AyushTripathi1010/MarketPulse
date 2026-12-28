@@ -13,7 +13,24 @@
  * generated names.
  */
 
-export type RegimeLabel = "bull" | "bear" | "sideways";
+/**
+ * Mirrors `shared/src/marketplus_shared/models.py::RegimeLabel`.
+ *
+ * Two generations coexist:
+ *   - v1 direction regimes ("bull" | "bear" | "sideways") — produced by the
+ *     legacy Phi-3 direction classifier. Kept because the RAG seed corpus is
+ *     tagged with them.
+ *   - v2 volatility regimes ("vol_low" | "vol_med" | "vol_high") — produced
+ *     by the vol-regime classifier (Phase 4 v2 pivot). Emitted when the
+ *     critic has HF_VOL_REGIME_MODEL_ID set.
+ */
+export type RegimeLabel =
+  | "bull"
+  | "bear"
+  | "sideways"
+  | "vol_low"
+  | "vol_med"
+  | "vol_high";
 
 export type Confidence = "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
 

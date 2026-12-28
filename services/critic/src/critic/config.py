@@ -75,5 +75,19 @@ class Settings(BaseSettings):
         alias="FORECAST_QUALITY_THRESHOLDS_PATH",
     )
 
+    # Local parquet directory for the market-context provider. Expected layout:
+    #   <data_dir>/vix.parquet                     (cols: vix_level, vix_change_5d)
+    #   <data_dir>/ohlcv/<TICKER>.parquet          (cols: Open, High, Low, Close, ...)
+    # Produced by `scripts/fetch_ohlcv_backfill.py`. When neither the VIX file
+    # nor the per-ticker file is present the provider cleanly falls through to
+    # the STUB (hard-coded-neutral) provider and logs a warning, so the critic
+    # starts even in a fresh checkout. We deliberately don't crash on missing
+    # data because this file is 100+ MB post-backfill and not part of the
+    # repo — fresh clones should still be able to run `uv run pytest` green.
+    market_context_data_dir: str = Field(
+        default="data",
+        alias="MARKET_CONTEXT_DATA_DIR",
+    )
+
 
 settings = Settings()
