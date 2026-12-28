@@ -1,74 +1,103 @@
 # MarketPulse — Live Status
 
-_Last updated: 2026-12-26_
-_Current focus: Phi-3 v2 Colab run pending; Batch D CI status pending user confirmation_
+_Last updated: 2026-12-28_
+_Current focus: Forecast-quality meta-predictor pipeline shipped locally. Awaiting user sync-points UA/UB/UC to train the actual XGBoost artifact. Original Batches E–H (live-stack verification) remain blocked on user API-key provisioning._
 
 ## TL;DR
 
-Phases 0–7 of the master plan are committed and tested. Phase 8 (Next.js dashboard + api_gateway routes) is on disk but uncommitted. Phase 9 (CI/CD) not started. No models trained; no live end-to-end run yet. Completion plan is at `docs/superpowers/plans/2026-12-09-marketplus-completion.md`.
+Phases 0–9 code-complete and committed. Phase 4 pivoted TWICE: from Phi-3 direction classifier (33% chance) → Phi-3 vol-regime classifier (35% chance, no learnable signal at this horizon) → **XGBoost forecast-quality meta-predictor** (target: 70%+ via coverage prediction with 16 features, time-based split, early stopping, over/underfit diagnostics). The meta-predictor code is wired and stub-safe; CI stays green with or without a trained artifact. Phase 9 CI confirmed green on GitHub.
 
 ## Phase status
 
 | Phase | What it does | Code | Tests | Verified live | Notes |
 |---|---|---|---|---|---|
-| 0 Foundation | monorepo + docker skeleton | ✅ | ✅ | ⬜ | `make up` + `make health` not yet re-verified this session |
+| 0 Foundation | monorepo + docker skeleton | ✅ | ✅ | ⬜ | `make up` + `make health` not re-verified this session |
 | 1 Data layer | yFinance + Alpaca → Parquet | ✅ | ✅ | ⬜ | needs real `ALPACA_API_KEY` to verify live |
-| 2 Forecast | TFT inference + training | ✅ | ✅ | ⬜ | no trained checkpoint yet |
+| 2 Forecast | TFT inference + training | ✅ | ✅ | ⬜ | training scripts shipped (Q2); awaiting UA (Colab T4 TFT training) |
 | 3 Orchestrator | LangGraph + Langfuse | ✅ | ✅ | ⬜ | traces need local Langfuse |
-| 4 Phi-3 critic | QLoRA adapter + regime classify | ✅ | ✅ | ⬜ | Direction classifier (v1) achieved chance accuracy (33%); pivoted to vol-regime (v2) — see Known issues. Awaiting user to re-run Colab notebook. |
+| 4 Critic ML | Forecast-quality meta-predictor | ✅ | ✅ | ⬜ | pivoted from Phi-3 (both direction and vol attempts ≈ chance) to XGBoost coverage predictor. Stub-safe wiring in `/critique`. Awaits UC artifact. |
 | 5 Hybrid RAG | Qdrant + BM25 + rerank | ✅ | ✅ | ⬜ | auto-seeds from `SEED_CORPUS` on critic startup |
 | 6 Backtest | walk-forward + Sharpe + drawdown | ✅ | ✅ | ⬜ | runs on fixture data in tests |
 | 7 Lambda | handler + SAM template | ✅ | ✅ | — | out of scope for local-complete |
-| 8 Frontend | Next.js 15 dashboard | ✅ | ✅ | ⬜ | committed; frontend build + type-check green |
-| 9 CI/CD | GitHub Actions lint + test | ✅ | ⬜ | — | ci.yml written; awaiting first push to verify green on GitHub |
+| 8 Frontend | Next.js 15 dashboard | ✅ | ✅ | ⬜ | committed; builds clean |
+| 9 CI/CD | GitHub Actions lint + test | ✅ | ✅ | — | **green on GitHub** (Phase 9 confirmed) |
 | 10 Polish | ADRs + interview doc | 🔴 | — | — | optional post-core |
 
-Legend: ✅ done · 🟡 partial/uncommitted · 🔴 not started · ⬜ pending · — N/A
+Legend: ✅ done · 🟡 partial · 🔴 not started · ⬜ pending · — N/A
 
 ## What works right now
 
-- `uv sync --all-packages` → clean install
-- `uv run pytest -q` → 199 passed in 53.20s
+- `uv sync --all-packages` → clean install (xgboost 3.5.0 added to critic)
+- `uv run pytest -q` → **215 passed**
 - `cd frontend && npm run build` → compiled successfully
-- Individual service `/health` endpoints in Docker (last verified during Phase 0)
+- `uv run ruff check services/api_gateway` → clean (CI scope)
+- `uv run python scripts/fetch_ohlcv_backfill.py` → 5 ticker parquet files + VIX
+- GitHub Actions CI → both jobs green (verified in browser)
+- `/critique` endpoint returns `confidence="MEDIUM"` via grader stub when no model artifact present (graceful degradation)
 
 ## What's pending
 
-### Code
-- Phase 9 CI not yet verified green on GitHub (unblocked-by: Batch D push)
-- README still claims "199 tests passing" without CI proof (unblocked-by: Phase 9 green)
+### Artifacts (blocked on user sync-points UA/UB/UC)
+- `models/tft_meta_v1.ckpt` — unblocked-by: **user runs `scripts/train_tft_for_meta.py` on Colab T4** (~30 min)
+- `data/tft_forecasts.parquet` — unblocked-by: UA complete + user runs `scripts/generate_tft_forecasts.py` locally (~15 min)
+- `models/forecast_quality_xgb_v1.pkl` + `models/forecast_quality_thresholds.json` — unblocked-by: UB complete + user runs `notebooks/04_forecast_quality_meta.ipynb` (~5 min)
 
-### Artifacts
-- No trained TFT checkpoint on disk (unblocked-by: Batch F — training on real OHLCV)
-- No Phi-3 regime adapter on HF Hub (unblocked-by: **user runs Colab notebook**, see `docs/runbook-finetune.md`)
+### Config (blocked on user)
+- `.env` not populated (unblocked-by: user provisions Alpaca, Groq, HF, optional AWS/DagsHub/Langfuse keys)
+- `HF_VOL_REGIME_MODEL_ID` not set — the v2 vol-regime Phi-3 is deprecated by the Phase 4 pivot anyway; critic stub-grades without it
 
-### Config
-- No `.env` file (unblocked-by: user provisions keys — see `.env.example`)
-- `HF_REGIME_MODEL_ID` not set (unblocked-by: Colab run completing)
+### Live-stack verification (blocked on `.env`)
+- Original completion-plan Batches E–H (check-env, docker up, orchestrator curl, frontend dev-server) all require `.env` filled. Scripts and services are shipped; execution waits on user.
 
-### Data
-- Qdrant collection auto-seeds from built-in `SEED_CORPUS` on critic startup (no manual step unless live indexing of real news is wanted)
+### Phase 10 polish (optional)
+- 4 Architecture Decision Records (`docs/adr/`)
+- `learning/22-interview-qa.md` — first-person difficulty stories
+- Demo Loom recording
+- Re-tag Phase 5 RAG seed corpus with volatility labels (or drop the Phi-3 code entirely post-pivot)
+- Ruff backfill for Phase 0-7 code (66 pre-existing I001 errors)
 
 ## Known issues / risks
 
-- Ruff narrowed to `services/api_gateway` in `ci.yml` due to pre-existing import-sort (I001) lint debt in Phase 0-7 code (backtest, critic, data_ingest, forecast, orchestrator, report, shared). 66 fixable errors exist outside the gateway scope. Scheduled for Phase 10 polish.
-- **Phi-3 v1 direction classifier was chance-level (33% accuracy).** Root causes: wrong LoRA target_modules for Phi-3 fused layers, no completion-only loss masking, weak direction-prediction signal at 20d. Pivoted to vol-regime classifier (v2) in notebook 03 and critic wiring. Layer 1 (additive, non-breaking) complete 2026-12-26. Awaiting fresh Colab run + `HF_VOL_REGIME_MODEL_ID` env var.
-- **Phase 5 RAG seed-corpus vocabulary mismatch.** The seed corpus in `services/critic/.../rag/seed_data.py` is tagged with directional regimes (bull/bear/sideways); the v2 Phi-3 classifier emits vol regimes (vol_low/vol_med/vol_high). Retrievals presented to Groq will carry mixed vocabulary until the seed corpus is re-tagged with forward-vol labels. Deferred to Phase 10 polish.
+- **Ruff narrowed** to `services/api_gateway` in `ci.yml` due to pre-existing I001 lint debt in Phase 0-7 code. 66 fixable errors remain outside the CI scope. Phase 10 polish.
+- **Phi-3 v1 direction classifier was chance-level (33%)** — causes: wrong LoRA target_modules for Phi-3 fused layers, no completion-only loss masking, weak direction-prediction signal at 20d. Fixed and re-attempted as v2 vol-regime; also chance (35%). Both documented as ablations. Pivoted to forecast-quality meta-predictor.
+- **Phase 5 RAG seed-corpus vocabulary mismatch** (legacy, from Phi-3 v2 pivot) — seed corpus tagged with directional regimes; vol-regime classifier emits different labels. Deferred to Phase 10. Not exercised post-forecast-quality pivot.
+- **`_NEUTRAL_MARKET_CONTEXT` in critic/main.py** — placeholder values (VIX=18, SPY vol=0.012, etc.) used until upstream data pipeline supplies real market context per request. Grader still stubs to MED when no model artifact, so no runtime impact today. Documented in Q5 brief.
+- **Daily Colab T4 quota** (~12 GPU-hours) — Phase 4 v3 TFT training uses one-shot ~30 min training (not rolling monthly) to stay well inside quota.
 
 ## How to reproduce the current state
 
 ```bash
 git clone https://github.com/AyushTripathi1010/MarketPulse.git && cd MarketPulse
 uv sync --all-packages
-uv run pytest -q
-cd frontend && npm install && npm run build
-# Live run requires .env + trained models — see Part D of the completion plan.
+uv run pytest -q                              # expect 215 passed
+cd frontend && npm install && npm run build   # expect compiled successfully
+
+# For the forecast-quality training pipeline (needs Colab + local CPU):
+# 1. Colab (~30 min, needs T4 GPU):
+#    scripts/fetch_ohlcv_backfill.py   → data/ohlcv/*.parquet + data/vix.parquet
+#    scripts/train_tft_for_meta.py     → models/tft_meta_v1.ckpt
+# 2. Local CPU (~15 min):
+#    scripts/generate_tft_forecasts.py → data/tft_forecasts.parquet
+# 3. Local CPU (~5 min):
+#    notebooks/04_forecast_quality_meta.ipynb → models/forecast_quality_xgb_v1.pkl
+
+# For the full live stack (needs .env with real keys):
+docker compose up -d && make health
+curl -X POST http://localhost:8003/critique -d '{"forecast":{...},"recent_news":[]}'
 ```
 
 ## Change log
 
-- 2026-12-09: `STATUS.md` created; completion plan opened at `docs/superpowers/plans/2026-12-09-marketplus-completion.md`
-- 2026-12-09: Added `docs/runbook-finetune.md` (local-only, docs/ gitignored); `pdf-inspection/` added to .gitignore
-- 2026-12-09: Phase 8 committed (Next.js 15 dashboard + api_gateway routes); frontend builds clean; pytest 199 passing
-- 2026-12-09: Phase 9 CI workflow written (python + frontend jobs); local dry-run green
-- 2026-12-26: Phase 4 pivot — rewrote notebook 03 for vol-regime target (fixed LoRA target_modules='all-linear', completion-only loss masking, future-only split with 30-day gap, tree baseline cell). Extended RegimeLabel enum additively with VOL_LOW/VOL_MED/VOL_HIGH. Added classify_vol / _parse_vol_label / stub_vol_regime in phi3_regime.py. Updated critic config + main routing. Added regression tests. Runbook updated (local).
+- 2026-12-09: `STATUS.md` created; completion plan opened
+- 2026-12-09: Added `docs/runbook-finetune.md` (local); `pdf-inspection/` gitignored
+- 2026-12-09: Phase 8 committed (Next.js 15 dashboard + api_gateway routes); 199 pytest
+- 2026-12-09: Phase 9 CI workflow written (python + frontend jobs)
+- 2026-12-26: Phase 4 pivot v2 — vol-regime target, fixed LoRA/loss-mask/split in notebook 03. 205 pytest.
+- 2026-12-28: Phase 9 CI green on GitHub (both jobs ✅)
+- 2026-12-28: Phase 4 pivot **v3** — abandoned Phi-3 fine-tune (both attempts chance-level); redesigned as XGBoost forecast-quality meta-predictor. New spec at `docs/superpowers/specs/2026-12-28-critic-forecast-quality-meta-design.md`
+- 2026-12-28: Batch Q1 — xgboost dep + `critic/quality/` skeleton + MarketContext schema
+- 2026-12-28: Batch Q2 — three data-pipeline scripts (backfill + TFT train + walk-forward inference)
+- 2026-12-28: Batch Q3 — `features.py` (16 features, pure functions) + `forecast_quality.py` (stub-safe XGBoost grader) + 9 regression tests
+- 2026-12-28: Batch Q4 — `notebooks/04_forecast_quality_meta.ipynb` (18 cells, all 6 overfit/underfit diagnostics)
+- 2026-12-28: Batch Q5 — `/critique` endpoint routes confidence through grader (stub-safe); 215 pytest
+- 2026-12-28: Awaiting user sync-points UA (Colab TFT training) → UB (walk-forward inference) → UC (XGBoost notebook run) to produce the model artifact
