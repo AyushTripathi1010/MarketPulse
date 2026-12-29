@@ -12,11 +12,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from marketplus_shared.models import Forecast, Regime, RegimeLabel
-
 from critic import main as main_module
 from critic.main import app
+from fastapi.testclient import TestClient
+from marketplus_shared.models import Forecast, Regime, RegimeLabel
 
 
 @pytest.fixture

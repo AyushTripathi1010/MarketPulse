@@ -10,8 +10,6 @@ from typing import Any
 
 import numpy as np
 import pytest
-
-from critic.rag import embedder
 from critic.rag.embedder import EMBED_DIM, EmbeddingError, embed_text
 
 

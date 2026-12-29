@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
-
 from marketplus_shared.models import Critique, Forecast
+from pydantic import BaseModel
 
 
 class CritiqueRequest(BaseModel):

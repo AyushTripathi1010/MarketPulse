@@ -23,16 +23,16 @@ from typing import Final
 
 import pandas as pd
 import yfinance as yf
+
+# Tickers we currently support. Centralised in shared/constants for the
+# whole project, but we re-import the type here for clarity.
+from marketplus_shared.constants import SUPPORTED_TICKERS  # noqa: F401  (used by callers)
 from tenacity import (
     retry,
     retry_if_exception_type,
     stop_after_attempt,
     wait_exponential,
 )
-
-# Tickers we currently support. Centralised in shared/constants for the
-# whole project, but we re-import the type here for clarity.
-from marketplus_shared.constants import SUPPORTED_TICKERS  # noqa: F401  (used by callers)
 
 # Required OHLCV columns. If yfinance returns something missing one of these,
 # we treat the response as malformed and retry.

@@ -1,7 +1,6 @@
 """Skeleton test for report service health endpoint."""
 
 from fastapi.testclient import TestClient
-
 from report.main import app
 
 

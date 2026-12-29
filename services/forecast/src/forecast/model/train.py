@@ -16,7 +16,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-import lightning as L
+import lightning as L  # noqa: N812 — `L` is the official PyTorch Lightning import convention
 import pandas as pd
 import torch
 from lightning.pytorch.callbacks import EarlyStopping, ModelCheckpoint

@@ -1,8 +1,7 @@
 """Skeleton test for critic service health endpoint."""
 
-from fastapi.testclient import TestClient
-
 from critic.main import app
+from fastapi.testclient import TestClient
 
 
 def test_health_returns_ok() -> None:

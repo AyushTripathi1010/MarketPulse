@@ -5,12 +5,12 @@ Importable as `from marketplus_shared.models import Forecast`.
 """
 
 from marketplus_shared.models import (
+    Critique,
     Forecast,
+    HealthResponse,
     Regime,
     RegimeLabel,
-    Critique,
     Report,
-    HealthResponse,
 )
 
 __all__ = [

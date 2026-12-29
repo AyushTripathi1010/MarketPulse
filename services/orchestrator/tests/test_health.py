@@ -1,7 +1,6 @@
 """Skeleton test for orchestrator service health endpoint."""
 
 from fastapi.testclient import TestClient
-
 from orchestrator.main import app
 
 

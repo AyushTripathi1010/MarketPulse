@@ -26,8 +26,8 @@ from dataclasses import dataclass
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
     Distance,
-    Filter,
     FieldCondition,
+    Filter,
     MatchValue,
     PointStruct,
     VectorParams,

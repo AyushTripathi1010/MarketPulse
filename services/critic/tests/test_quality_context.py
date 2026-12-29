@@ -7,7 +7,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-
 from critic.quality.context import (
     FALLBACK_CAL_HIT_RATE,
     ParquetMarketContextProvider,
@@ -132,7 +131,7 @@ def test_parquet_provider_trailing_cal_reads_tft_parquet_when_present(data_dir: 
     dates = pd.date_range("2024-02-01", periods=40, freq="D")
     for i, d in enumerate(dates):
         rows.append({"ticker": "AAPL", "t": d, "label": 1 if i % 2 == 0 else 0})
-    for i, d in enumerate(dates):
+    for d in dates:
         rows.append({"ticker": "SPY", "t": d, "label": 1})  # all-hit for SPY
     pd.DataFrame(rows).to_parquet(data_dir / "tft_forecasts.parquet")
 

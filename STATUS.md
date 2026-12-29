@@ -28,15 +28,21 @@ Legend: ✅ done · 🟡 partial · 🔴 not started · ⬜ pending · — N/A
 ## What works right now
 
 - `uv sync --all-packages` → clean install (xgboost 3.5.0 added to critic)
-- `uv run pytest -q` → **244 passed** (29 new tests covering the context provider, analogue hit-rate, business-day EOM flag, NaN handling, and fingerprint guard)
-- `cd frontend && npm run build` → compiled successfully; `npm run type-check` clean
-- `uv run ruff check services/api_gateway` → clean (CI scope)
+- `uv run pytest -q` → **250 passed** (ruff fingerprint guard + context provider + analogue hit-rate + fingerprint guard + `/critique-only` + `/reports/body` + TFT attention-weight extraction, all covered)
+- `cd frontend && npm run build` → compiled successfully; `npm run type-check` + `npm run lint` clean; standalone bundle produced for the Docker image
+- `cd frontend && docker build -f Dockerfile .` → ~130 MB prod image; standalone Next.js bundle
+- `uv run ruff check services/ scripts/ shared/` → clean (broadened from the api_gateway-only narrow scope — all Phase 0-7 lint debt swept)
 - `uv run python scripts/fetch_ohlcv_backfill.py` → 5 ticker parquet files + VIX (already on disk)
-- GitHub Actions CI → both jobs green (verified in browser)
+- GitHub Actions CI → python job runs ruff over full tree + full pytest; frontend job runs lint + type-check + build
 - `/critique` endpoint:
     - When no model artifact: returns `confidence="MEDIUM"` via grader stub (graceful degradation).
     - When artifact present: builds real `MarketContext` from parquet, computes real `analogue_hit_rate` from retrieved analogues, verifies feature fingerprint, returns `HIGH|MEDIUM|LOW` based on calibrated thresholds.
+- `/critique-only` on orchestrator (new) — the gateway's composite path that was previously 404ing silently; now returns a real Critique (or a degraded UNKNOWN on critic failure).
+- `/reports/body` on api_gateway (new) — fetches markdown body for one brief; frontend Reports page now expands rows inline.
+- TFT variable importance threaded into `Forecast.attention_weights` via `interpret_output` — the two attn_* features in the XGBoost grader now carry real signal instead of being permanently zero.
+- `last_close` threaded end-to-end forecast → gateway → orchestrator → critic — the grader's `point_vs_last_price_rel` feature now carries a real value instead of NaN.
 - Notebook 04 end-to-end validated on synthetic 3800-row fixture (training→serving round-trip; fingerprint-mismatch refuse-to-load guard also verified).
+- `docker-compose up` now brings the full stack including frontend on port 3000.
 
 ## What's pending
 
@@ -57,15 +63,17 @@ Legend: ✅ done · 🟡 partial · 🔴 not started · ⬜ pending · — N/A
 - `learning/22-interview-qa.md` — first-person difficulty stories
 - Demo Loom recording
 - Re-tag Phase 5 RAG seed corpus with volatility labels (or drop the Phi-3 code entirely post-pivot)
-- Ruff backfill for Phase 0-7 code (66 pre-existing I001 errors)
+- ~~Ruff backfill for Phase 0-7 code~~ — done 2026-12-29
+- Full MD rendering on report bodies via react-markdown + rehype-sanitize (today's version uses a `<pre>` for safety)
 
 ## Known issues / risks
 
-- **Ruff narrowed** to `services/api_gateway` in `ci.yml` due to pre-existing I001 lint debt in Phase 0-7 code. 66 fixable errors remain outside the CI scope. Phase 10 polish.
+- **~~Ruff narrowed to services/api_gateway~~** — cleared 2026-12-29; full `services/ scripts/ shared/` tree now lint-clean. CI broadened accordingly.
 - **Phi-3 v1 direction classifier was chance-level (33%)** — causes: wrong LoRA target_modules for Phi-3 fused layers, no completion-only loss masking, weak direction-prediction signal at 20d. Fixed and re-attempted as v2 vol-regime; also chance (35%). Both documented as ablations. Pivoted to forecast-quality meta-predictor.
 - **Phase 5 RAG seed-corpus vocabulary mismatch** (legacy, from Phi-3 v2 pivot) — seed corpus tagged with directional regimes; vol-regime classifier emits different labels. Deferred to Phase 10. Not exercised post-forecast-quality pivot.
-- **`_NEUTRAL_MARKET_CONTEXT` in critic/main.py** — placeholder values (VIX=18, SPY vol=0.012, etc.) used until upstream data pipeline supplies real market context per request. Grader still stubs to MED when no model artifact, so no runtime impact today. Documented in Q5 brief.
+- **~~`_NEUTRAL_MARKET_CONTEXT`~~** — removed 2026-12-29; replaced with `ParquetMarketContextProvider` (real data) with Stub fallback only when parquet is missing. The old constants live on in `StubMarketContextProvider.get()` as the explicit degradation path.
 - **Daily Colab T4 quota** (~12 GPU-hours) — Phase 4 v3 TFT training uses one-shot ~30 min training (not rolling monthly) to stay well inside quota.
+- **Report body rendering uses `<pre>` not Markdown components** — safe-by-default (no HTML injection) but less visually polished than react-markdown would give. Phase 10 upgrade.
 
 ## How to reproduce the current state
 
@@ -104,6 +112,15 @@ curl -X POST http://localhost:8003/critique -d '{"forecast":{...},"recent_news":
 - 2026-12-28: Batch Q4 — `notebooks/04_forecast_quality_meta.ipynb` (18 cells, all 6 overfit/underfit diagnostics)
 - 2026-12-28: Batch Q5 — `/critique` endpoint routes confidence through grader (stub-safe); 215 pytest
 - 2026-12-28: Awaiting user sync-points UA (Colab TFT training) → UB (walk-forward inference) → UC (XGBoost notebook run) to produce the model artifact
+- 2026-12-29: **Frontend + backend finishing pass** (pre-UC, user runs the notebook manually):
+    - Full TFT variable-importance extraction wired into `Forecast.attention_weights` (was `{}`); unlocks the `attn_top_feature_weight` + `attn_sentiment_share` features for the grader.
+    - `last_close` propagated end-to-end on the `Forecast` schema: forecast service → api_gateway → orchestrator `/critique-only` → critic grader. The grader's `point_vs_last_price_rel` now carries a real value.
+    - `/critique-only` endpoint on orchestrator (previously the api_gateway called it and always got 404).
+    - `/reports/body` endpoint on api_gateway + `ReportRow` client component on frontend — the Reports page rows now expand to show the markdown brief inline.
+    - Frontend ESLint flat config + CI step (lint was prompting interactively before).
+    - Frontend production Dockerfile (multi-stage, standalone bundle, non-root user) + `frontend` service wired into docker-compose on port 3000.
+    - Full ruff cleanup across `services/ scripts/ shared/` — 49 I001 + 11 F401 + 3 misc errors fixed; CI ruff scope broadened from `services/api_gateway` to the full tree.
+    - **250 pytest green** (was 244). Added tests: `/critique-only` happy/omit/degrade, `/reports/body` bad-key/stub/S3-fetch, TFT attention assertions in training smoke.
 - 2026-12-28: **Pre-UC polish pass** — replaced hard-coded `_NEUTRAL_MARKET_CONTEXT` + `0.5` analogue-hit-rate placeholder with real providers. This is what raises expected accuracy from "stub-safe-only" to "genuinely learning from the TFT's structured miscalibration":
     - `critic.quality.context` — `ParquetMarketContextProvider` reads VIX + OHLCV + optional tft_forecasts; `StubMarketContextProvider` + `build_provider` factory for graceful degradation when data missing.
     - `critic.quality.analogues.compute_analogue_hit_rate` — honest directional-agreement computation; NaN when undefined so XGBoost's native missing-value handling applies (not a hardcoded 0.5).

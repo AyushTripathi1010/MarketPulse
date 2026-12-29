@@ -17,7 +17,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import pandas as pd
 from fastapi import FastAPI, HTTPException
 from marketplus_shared.models import HealthResponse
 

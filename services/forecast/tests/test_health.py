@@ -1,7 +1,6 @@
 """Skeleton test for forecast service health endpoint."""
 
 from fastapi.testclient import TestClient
-
 from forecast.main import app
 
 

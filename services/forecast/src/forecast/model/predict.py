@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pandas as pd
 import torch
+from marketplus_shared.models import Forecast
 from pytorch_forecasting import TemporalFusionTransformer, TimeSeriesDataSet
 
 from forecast.data.loader import to_training_frame
-from marketplus_shared.models import Forecast
 
 
 def load_artifacts(
@@ -105,6 +105,7 @@ def predict_one(
         predicted_price=predicted_price,
         confidence_low=confidence_low,
         confidence_high=confidence_high,
+        last_close=last_close,
         attention_weights=attention_weights,
     )
 

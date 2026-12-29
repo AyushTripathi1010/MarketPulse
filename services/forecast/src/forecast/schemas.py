@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
-
 from marketplus_shared.models import Forecast
+from pydantic import BaseModel, Field
 
 
 class PredictRequest(BaseModel):

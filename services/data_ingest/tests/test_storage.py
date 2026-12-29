@@ -12,7 +12,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
-
 from data_ingest.storage.local_fs import load_latest_features, save_features
 from data_ingest.storage.parquet_io import read_parquet, write_parquet
 

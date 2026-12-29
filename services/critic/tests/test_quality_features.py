@@ -6,8 +6,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-import pytest
-
 from critic.quality.features import FEATURE_ORDER, build_feature_vector
 from critic.quality.schemas import MarketContext
 from marketplus_shared.models import Forecast, HistoricalAnalogue, RegimeLabel

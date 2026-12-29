@@ -37,7 +37,7 @@ class ReportSummary(BaseModel):
 
     Keeps the listing payload small — just enough to render a card on the
     /reports page. The actual markdown body is fetched on click via a
-    separate /reports/{id} call.
+    separate GET /reports/body?s3_key=... call.
     """
 
     ticker: str
@@ -45,6 +45,20 @@ class ReportSummary(BaseModel):
     s3_key: str
     trace_id: str
     confidence: str
+
+
+class ReportBody(BaseModel):
+    """Full markdown body of one intelligence brief.
+
+    `markdown` is the raw body the Report Agent wrote to S3, rendered by
+    the frontend. `s3_key` echoes the request path so the client can
+    confirm it fetched what it asked for.
+    """
+
+    s3_key: str
+    ticker: str
+    generated_at: datetime | None = None
+    markdown: str
 
 
 class TraceUrlResponse(BaseModel):

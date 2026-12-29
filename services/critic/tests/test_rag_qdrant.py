@@ -10,7 +10,6 @@ Python client either way, just with a different storage backend.
 from __future__ import annotations
 
 import numpy as np
-
 from critic.rag.embedder import EMBED_DIM
 from critic.rag.qdrant_store import IndexedDoc, QdrantStore
 

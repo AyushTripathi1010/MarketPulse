@@ -72,11 +72,15 @@ def _write_dummy_model(tmp_path):
     """Create a minimal XGBoost model + thresholds artifact on disk."""
     import json
     import pickle
+
     import numpy as np
     import xgboost as xgb
     model = xgb.XGBClassifier(n_estimators=5, max_depth=2, random_state=0, n_jobs=1)
     rng = np.random.default_rng(0)
-    X = rng.normal(size=(40, 16)).astype(np.float32)
+    # Uppercase `X` is sklearn/numpy convention for a 2-D design matrix; lowercase
+    # for the 1-D label vector. Ruff's N806 nudges toward snake_case here, but
+    # the convention is universal in ML code and more readable than `x_matrix`.
+    X = rng.normal(size=(40, 16)).astype(np.float32)  # noqa: N806
     y = (rng.random(40) > 0.5).astype(int)
     model.fit(X, y)
     model_path = tmp_path / "forecast_quality_xgb_v1.pkl"

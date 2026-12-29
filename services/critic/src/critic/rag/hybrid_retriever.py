@@ -38,6 +38,8 @@ from marketplus_shared.models import (
 from critic.rag.bm25_index import BM25Index
 from critic.rag.embedder import (
     DEFAULT_MODEL_ID as DEFAULT_EMBED_MODEL,
+)
+from critic.rag.embedder import (
     EmbeddingError,
     embed_text,
 )
@@ -46,6 +48,8 @@ from critic.rag.qdrant_store import QdrantStore
 from critic.rag.reranker import (
     DEFAULT_RERANKER_MODEL,
     RerankerError,
+)
+from critic.rag.reranker import (
     rerank as cross_encoder_rerank,
 )
 

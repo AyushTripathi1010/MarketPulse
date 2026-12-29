@@ -83,6 +83,13 @@ class Forecast(BaseModel):
     # The width (p90 - p10) is the model's uncertainty in absolute price.
     confidence_low: float
     confidence_high: float
+    # Most recent observed close used as the anchor when converting the
+    # TFT's log-return output back to a price. Threaded downstream to the
+    # critic so the forecast-quality grader can compute
+    # `point_vs_last_price_rel = (predicted_price - last_close) / last_close`
+    # with a real value instead of a NaN sentinel. Optional for back-compat
+    # with callers that pre-date the field; default is None.
+    last_close: float | None = None
     # Attention weights tell us WHICH input features drove the prediction.
     # Key: feature name (e.g. "close_lag_1", "sentiment_24h"); value: weight.
     # Empty dict if the model wasn't asked to return attention.

@@ -17,7 +17,6 @@ from typing import Any
 
 import pandas as pd
 import pytest
-
 from data_ingest.fetchers import alpaca_fetcher, yfinance_fetcher
 
 

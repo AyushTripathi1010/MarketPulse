@@ -17,12 +17,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, HTTPException
-from marketplus_shared.models import HealthResponse
+from marketplus_shared.models import Critique, HealthResponse
 
 from orchestrator.config import settings
 from orchestrator.graph import build_graph
-from orchestrator.schemas import RunRequest, RunResponse
+from orchestrator.schemas import CritiqueOnlyRequest, RunRequest, RunResponse
 from orchestrator.tracing import init_langfuse, is_enabled, new_trace_id, trace_run
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,62 @@ def health() -> HealthResponse:
             "langfuse_enabled": is_enabled(),
         },
     )
+
+
+@app.post("/critique-only", response_model=Critique)
+def critique_only(req: CritiqueOnlyRequest) -> Critique:
+    """Grade a Forecast via the critic service — no graph, no report.
+
+    This is what the api_gateway's GET /forecast/{ticker} composite route
+    calls after it has fetched a forecast from the forecast service. We
+    could in principle have the gateway talk to the critic directly, but
+    routing through the orchestrator keeps one place as the owner of the
+    "how we talk to the critic" contract (headers, retries, timeout
+    policy), which matters when that contract grows.
+
+    Degrades gracefully: on critic failure returns an UNKNOWN Critique
+    rather than raising, so the gateway can keep its contract intact.
+    """
+    body = {
+        "forecast": req.forecast.model_dump(mode="json"),
+        "recent_news": req.recent_news,
+    }
+    # last_close preference order: explicit request field → nested forecast field.
+    # (The gateway can send either; the full-pipeline path only ever has the
+    # nested one. Prefer the explicit field when both are present — lets a
+    # caller override the forecast's recorded anchor with a fresher one.)
+    last_close = (
+        req.last_close if req.last_close is not None else req.forecast.last_close
+    )
+    if last_close is not None:
+        body["last_close"] = last_close
+
+    try:
+        response = httpx.post(
+            f"{settings.critic_url}/critique",
+            json=body,
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        return Critique.model_validate(response.json())
+    except (httpx.HTTPError, ValueError) as e:
+        logger.warning("critique_only: degraded due to %s", e)
+        # Build the same degraded Critique shape critic_node produces so the
+        # downstream frontend sees a consistent "UNKNOWN" badge regardless of
+        # which call path produced it.
+        from datetime import UTC, datetime
+
+        from marketplus_shared.models import Regime, RegimeLabel
+        return Critique(
+            regime=Regime(
+                label=RegimeLabel.SIDEWAYS,
+                confidence=0.5,
+                classified_at=datetime.now(UTC),
+            ),
+            analogues=[],
+            confidence="UNKNOWN",
+            reasoning=f"Critic agent unavailable; critique-only ran in degraded mode. Reason: {e}",
+        )
 
 
 @app.post("/run", response_model=RunResponse)

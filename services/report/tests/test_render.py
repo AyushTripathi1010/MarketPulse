@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from marketplus_shared.models import Critique, Forecast
-
 from report.generator.render import generate_brief, render_template
 
 

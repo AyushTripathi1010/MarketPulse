@@ -1,6 +1,6 @@
 """Tests for the v2 vol-regime Phi-3 classifier (additive to v1 direction classifier tests)."""
-from marketplus_shared.models import RegimeLabel
 from critic.classifier.phi3_regime import PROMPT_TEMPLATE_VOL, _parse_vol_label, stub_vol_regime
+from marketplus_shared.models import RegimeLabel
 
 
 def test_vol_enum_values_exist():

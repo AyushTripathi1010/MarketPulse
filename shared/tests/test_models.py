@@ -5,7 +5,7 @@ These tests exist to catch breakage when someone "innocently" tweaks a model
 that's imported by every service. Run them before every PR.
 """
 
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 
 from marketplus_shared.models import (
     Forecast,

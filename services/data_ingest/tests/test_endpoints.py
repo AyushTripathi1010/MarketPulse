@@ -12,10 +12,9 @@ from typing import Any
 
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
-
 from data_ingest import main as main_module
 from data_ingest.main import app
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

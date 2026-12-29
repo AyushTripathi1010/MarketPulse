@@ -146,6 +146,31 @@ services:
       retries: 5
       start_period: 10s
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    # The dashboard talks to the api_gateway from the BROWSER, so the URL
+    # here must be what the browser can resolve — docker-compose network
+    # names don't work in the browser. In local dev that's http://localhost:8007.
+    # In a real deploy (Vercel + Lambda) this env var is set to the public
+    # gateway URL at build time.
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8007}
+    depends_on:
+      api_gateway:
+        condition: service_healthy
+    networks: [marketpulse]
+    healthcheck:
+      # The server.js emits a 200 on `/` once the Next.js server is up.
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
   # --------------------------------------------------------------------------
   # Infrastructure dependencies (Phase 5+ when we actually wire them up, but
   # we start them now so we don't have to think about it later).

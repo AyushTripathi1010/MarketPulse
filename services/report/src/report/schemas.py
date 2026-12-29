@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from pydantic import BaseModel
 
 from marketplus_shared.models import Critique, Forecast
+from pydantic import BaseModel
 
 
 class GenerateRequest(BaseModel):

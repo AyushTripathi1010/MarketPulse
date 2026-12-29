@@ -1,0 +1,19 @@
+# What the frontend Docker build must NOT see in its build context.
+# Trimming these means the context sent to the daemon is ~500 KB instead
+# of ~500 MB (node_modules alone is ~400 MB).
+
+node_modules
+.next
+out
+.vercel
+*.tsbuildinfo
+.env*.local
+
+# Dev / IDE / OS noise
+.DS_Store
+.vscode
+.idea
+*.swp
+
+# Keep .env.example (used for docs); drop real .env files.
+.env

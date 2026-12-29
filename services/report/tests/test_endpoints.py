@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 from marketplus_shared.models import Critique, Forecast
-
 from report import main as main_module
 from report.main import app
 

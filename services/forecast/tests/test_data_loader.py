@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
 from forecast.data.loader import (
     FeatureFrameError,
     load_features,

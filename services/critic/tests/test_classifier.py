@@ -12,8 +12,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
-from critic.classifier import phi3_regime
 from critic.classifier.phi3_regime import (
     MarketSnapshot,
     RegimeClassifierError,

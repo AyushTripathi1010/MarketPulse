@@ -1,8 +1,7 @@
 """Skeleton test — exercise /health to prove the app boots and routes work."""
 
-from fastapi.testclient import TestClient
-
 from data_ingest.main import app
+from fastapi.testclient import TestClient
 
 
 def test_health_returns_ok() -> None:

@@ -13,8 +13,6 @@ from typing import Any
 
 import numpy as np
 import pytest
-
-from critic.rag import embedder as embedder_mod
 from critic.rag import reranker as reranker_mod
 from critic.rag.bm25_index import BM25Index
 from critic.rag.embedder import EMBED_DIM

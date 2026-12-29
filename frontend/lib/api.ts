@@ -25,6 +25,7 @@ import type {
   BacktestMetrics,
   BacktestResponse,
   LatestForecastResponse,
+  ReportBody,
   ReportSummary,
   TraceUrlResponse,
 } from "./types";
@@ -93,6 +94,13 @@ export async function getLatestForecast(
 /** List recent reports. Empty array when the backend has no S3 bucket. */
 export async function listReports(limit = 20): Promise<ReportSummary[]> {
   return apiFetch<ReportSummary[]>(`/reports?limit=${limit}`);
+}
+
+/** Fetch the markdown body of one intelligence brief by S3 key. */
+export async function getReportBody(s3Key: string): Promise<ReportBody> {
+  return apiFetch<ReportBody>(
+    `/reports/body?s3_key=${encodeURIComponent(s3Key)}`,
+  );
 }
 
 /** Kick off a backtest run. */

@@ -9,9 +9,8 @@ from __future__ import annotations
 import math
 from datetime import UTC, datetime
 
-from marketplus_shared.models import HistoricalAnalogue, RegimeLabel
-
 from critic.quality.analogues import compute_analogue_hit_rate
+from marketplus_shared.models import HistoricalAnalogue, RegimeLabel
 
 
 def _mk_analogue(outcome: float) -> HistoricalAnalogue:

@@ -13,11 +13,10 @@ from typing import Any
 
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
-
 from backtest import main as main_module
 from backtest.engine import ForecastCall
 from backtest.main import app
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

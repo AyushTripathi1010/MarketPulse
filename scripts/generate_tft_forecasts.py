@@ -13,7 +13,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
-
 from forecast.model.predict import load_artifacts, predict_one
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

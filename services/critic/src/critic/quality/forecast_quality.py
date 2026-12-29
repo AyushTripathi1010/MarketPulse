@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-
 from marketplus_shared.models import Forecast, HistoricalAnalogue
 
 from critic.config import settings

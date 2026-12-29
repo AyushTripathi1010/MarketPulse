@@ -5,11 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from fastapi.testclient import TestClient
-from marketplus_shared.models import Forecast
-
 from critic import main as main_module
 from critic.main import app
+from fastapi.testclient import TestClient
+from marketplus_shared.models import Forecast
 
 
 @pytest.fixture
@@ -59,7 +58,8 @@ def test_critique_calls_judge_when_key_present(
     """
     monkeypatch.setattr(main_module.settings, "groq_api_key", "fake")
 
-    from datetime import UTC, datetime as _dt
+    from datetime import UTC
+    from datetime import datetime as _dt
 
     from marketplus_shared.models import Critique, Regime, RegimeLabel
 

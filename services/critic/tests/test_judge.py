@@ -10,16 +10,15 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from marketplus_shared.models import Forecast
-
 from critic.judge import groq_critic
 from critic.judge.groq_critic import (
     CriticLLMError,
-    judge,
-    stub_critique,
     _build_news_block,
     _parse_response,
+    judge,
+    stub_critique,
 )
+from marketplus_shared.models import Forecast
 
 
 # ---------------------------------------------------------------------------

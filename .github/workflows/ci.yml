@@ -26,15 +26,16 @@ jobs:
         run: uv sync --all-packages --frozen
 
       - name: Ruff — lint
-        # Scope narrowed to services/api_gateway only: Phase 0-7 services have pre-existing
-        # import-sort (I001) debt not introduced by Phase 8. Scheduled for Phase 10 polish.
-        run: uv run ruff check services/api_gateway
+        # Full services/ tree now clean (Phase 0-7 import-sort debt cleared in
+        # the Dec-29 cleanup pass). Also checks scripts/ for the walk-forward
+        # training pipeline.
+        run: uv run ruff check services/ scripts/ shared/
 
       - name: Pytest — full suite
         run: uv run pytest -q
 
   frontend:
-    name: Frontend — type-check + build
+    name: Frontend — lint + type-check + build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -51,6 +52,12 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: ESLint
+        # Flat config lives at frontend/eslint.config.mjs; extends
+        # next/core-web-vitals + next/typescript (no custom rules — kept
+        # narrow so the suite is easy to keep green).
+        run: npm run lint
 
       - name: Type-check
         run: npm run type-check

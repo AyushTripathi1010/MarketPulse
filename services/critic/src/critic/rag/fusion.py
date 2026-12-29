@@ -72,9 +72,9 @@ def reciprocal_rank_fusion(
         seen.setdefault(doc_id, [None, None])[1] = rank
 
     def _score(semantic_rank: int | None, lexical_rank: int | None) -> float:
-        s = 1.0 / (k + semantic_rank) if semantic_rank is not None else 0.0
-        l = 1.0 / (k + lexical_rank) if lexical_rank is not None else 0.0
-        return s + l
+        sem = 1.0 / (k + semantic_rank) if semantic_rank is not None else 0.0
+        lex = 1.0 / (k + lexical_rank) if lexical_rank is not None else 0.0
+        return sem + lex
 
     hits = [
         FusedHit(

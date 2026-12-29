@@ -12,10 +12,9 @@ startup.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections.abc import Iterable
-
-import hashlib
 
 from critic.rag.bm25_index import BM25Index
 from critic.rag.embedder import EmbeddingError, embed_text

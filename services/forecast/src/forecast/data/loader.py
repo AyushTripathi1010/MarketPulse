@@ -17,7 +17,6 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 
-
 # Columns we expect in the feature frame coming out of data_ingest.
 # If any of these is missing we fail loudly — better than training on a
 # silently-truncated dataset.

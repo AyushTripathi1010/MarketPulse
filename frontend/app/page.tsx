@@ -22,10 +22,12 @@ async function loadForTicker(
   try {
     const data = await getLatestForecast(ticker);
     return { data, mocked: false };
-  } catch (e) {
+  } catch {
     // Backend down OR not yet running. Show a mock card so the dashboard
     // is at least visually meaningful out-of-the-box. The card carries a
-    // visible 'mock data' banner so the user knows.
+    // visible 'mock data' banner so the user knows. We intentionally drop
+    // the error value here — the mock fallback makes it a non-event for
+    // the user, and the fetch helper already logged details.
     return { data: buildMockForecast(ticker), mocked: true };
   }
 }

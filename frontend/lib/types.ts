@@ -56,6 +56,9 @@ export interface Forecast {
   predicted_price: number;
   confidence_low: number;
   confidence_high: number;
+  // Optional — may be null for pre-field forecasts. When present, the
+  // frontend can render the forecast relative to the anchor price.
+  last_close?: number | null;
   attention_weights: Record<string, number>;
 }
 
@@ -79,6 +82,13 @@ export interface ReportSummary {
   s3_key: string;
   trace_id: string;
   confidence: string;
+}
+
+export interface ReportBody {
+  s3_key: string;
+  ticker: string;
+  generated_at: string | null;
+  markdown: string;
 }
 
 export interface TraceUrlResponse {

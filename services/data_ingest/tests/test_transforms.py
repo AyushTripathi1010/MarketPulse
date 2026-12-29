@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-
 from data_ingest.transforms.clean import clean_ohlcv, news_to_dataframe
 from data_ingest.transforms.features import (
     add_returns,

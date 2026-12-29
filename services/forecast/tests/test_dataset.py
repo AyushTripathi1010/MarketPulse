@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pandas as pd
-
 from forecast.data.loader import to_training_frame
 from forecast.data.splits import time_based_split
 from forecast.model.dataset import (

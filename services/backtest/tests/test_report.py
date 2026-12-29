@@ -13,11 +13,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pytest
-
 from backtest.engine import WalkForwardResult
 from backtest.metrics import BacktestMetrics
-from backtest.report import render_equity_curve, write_report, _interpret
+from backtest.report import _interpret, render_equity_curve, write_report
 
 
 def _make_result(num_bars: int = 50) -> WalkForwardResult:

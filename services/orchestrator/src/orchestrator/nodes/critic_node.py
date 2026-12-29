@@ -38,13 +38,20 @@ def _degraded_critique(reason: str) -> Critique:
 def run(state: MarketState) -> MarketState:
     """Grade the forecast's confidence, degrading gracefully on failure."""
     forecast = state["forecast"]
+    body = {
+        "forecast": forecast.model_dump(mode="json"),
+        "recent_news": state.get("recent_news", []),
+    }
+    # Thread `last_close` through so the critic's forecast-quality grader
+    # can compute `point_vs_last_price_rel` with a real value. forecast.last_close
+    # is populated by predict_one in services/forecast; older callers that
+    # pre-date the field leave it None and the grader uses its NaN fallback.
+    if forecast.last_close is not None:
+        body["last_close"] = forecast.last_close
     try:
         response = httpx.post(
             f"{settings.critic_url}/critique",
-            json={
-                "forecast": forecast.model_dump(mode="json"),
-                "recent_news": state.get("recent_news", []),
-            },
+            json=body,
             timeout=30.0,
         )
         response.raise_for_status()

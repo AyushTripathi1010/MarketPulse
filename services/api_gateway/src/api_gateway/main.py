@@ -36,6 +36,7 @@ from api_gateway.config import settings
 from api_gateway.schemas import (
     BacktestProxyRequest,
     LatestForecastResponse,
+    ReportBody,
     ReportSummary,
     TraceUrlResponse,
 )
@@ -130,9 +131,19 @@ async def get_latest_forecast(ticker: str, horizon_hours: int = 4) -> LatestFore
     # 2. Critique — optional. We fetch it for richer UI but degrade gracefully.
     critique: Critique | None = None
     try:
+        critique_payload: dict = {
+            "forecast": forecast.model_dump(mode="json"),
+            "recent_news": [],
+        }
+        # Thread `last_close` through so the critic's forecast-quality grader
+        # can compute `point_vs_last_price_rel` with a real value — when the
+        # forecast service returned the field, pass it along; the orchestrator
+        # and critic schemas both accept Optional[float].
+        if forecast.last_close is not None:
+            critique_payload["last_close"] = forecast.last_close
         cr = await _client.post(
             f"{settings.orchestrator_url}/critique-only",
-            json={"forecast": forecast.model_dump(mode="json"), "recent_news": []},
+            json=critique_payload,
         )
         if cr.status_code == 200:
             critique = Critique.model_validate(cr.json())
@@ -206,6 +217,74 @@ async def list_reports(limit: int = 20) -> list[ReportSummary]:
             )
         )
     return out
+
+
+# ---------------------------------------------------------------------------
+# /reports/body — fetch the markdown body of one intelligence brief
+# ---------------------------------------------------------------------------
+@app.get("/reports/body", response_model=ReportBody)
+async def get_report_body(s3_key: str) -> ReportBody:
+    """Return the markdown body of one report.
+
+    The key comes from the /reports listing. We don't trust the client to
+    hit any key — we require it to start with 'reports/' (matches the
+    prefix the cron Lambda writes under). This prevents a trivial object-
+    enumeration via the gateway.
+
+    Why query-param rather than path-param: S3 keys contain slashes
+    (`reports/dt=YYYY-MM-DD/ticker=AAPL/<trace>.md`) and FastAPI's path
+    parameter would interpret those as sub-routes. `s3_key=...` keeps the
+    whole value opaque at the router level.
+    """
+    if not s3_key.startswith("reports/") or not s3_key.endswith(".md"):
+        raise HTTPException(
+            status_code=400,
+            detail="s3_key must start with 'reports/' and end with '.md'",
+        )
+    if not settings.s3_bucket:
+        # Degraded local-dev path — the Phase 8 UX is "no bucket → empty list",
+        # the same must hold here. Return a stub ReportBody so the frontend
+        # renders a readable "no bucket configured" state rather than a 500.
+        return ReportBody(
+            s3_key=s3_key,
+            ticker=_parse_ticker_from_key(s3_key),
+            markdown=(
+                "# Report body unavailable\n\n"
+                "S3_BUCKET is not configured on the gateway, so the markdown "
+                "body cannot be fetched. Populate `S3_BUCKET` in your `.env` "
+                "and restart the gateway."
+            ),
+        )
+
+    import boto3  # lazy — unit tests don't need boto3 on the import path
+
+    s3 = boto3.client("s3", region_name=settings.aws_region)
+    try:
+        obj = s3.get_object(Bucket=settings.s3_bucket, Key=s3_key)
+    except Exception as e:  # noqa: BLE001 — surface a clean 404 instead of 500
+        logger.warning("report body fetch failed for %s: %s", s3_key, e)
+        raise HTTPException(status_code=404, detail=f"report not found: {s3_key}") from e
+
+    body_bytes = obj["Body"].read()
+    try:
+        markdown = body_bytes.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise HTTPException(status_code=500, detail="report body is not utf-8") from e
+
+    return ReportBody(
+        s3_key=s3_key,
+        ticker=_parse_ticker_from_key(s3_key),
+        generated_at=obj.get("LastModified"),
+        markdown=markdown,
+    )
+
+
+def _parse_ticker_from_key(s3_key: str) -> str:
+    """Pull `ticker=AAPL` out of a Hive-partitioned S3 key; "" on miss."""
+    for segment in s3_key.split("/"):
+        if segment.startswith("ticker="):
+            return segment.removeprefix("ticker=")
+    return ""
 
 
 # ---------------------------------------------------------------------------

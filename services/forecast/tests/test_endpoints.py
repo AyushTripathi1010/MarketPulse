@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-
 from forecast import main as main_module
 from forecast.main import app
 from marketplus_shared.models import Forecast

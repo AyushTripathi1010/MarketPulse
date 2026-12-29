@@ -13,7 +13,6 @@ import math
 
 import numpy as np
 import pytest
-
 from backtest.metrics import (
     BARS_PER_YEAR_DAILY,
     BARS_PER_YEAR_HOURLY,

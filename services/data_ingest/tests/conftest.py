@@ -8,12 +8,11 @@ synthetic-data fixtures every test needs.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, UTC
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pandas as pd
 import pytest
-
 from data_ingest.fetchers.alpaca_fetcher import NewsItem
 
 

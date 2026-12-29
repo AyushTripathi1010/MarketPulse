@@ -19,8 +19,6 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import torch
-
-from forecast.data.loader import to_training_frame
 from forecast.model.predict import load_artifacts, predict_one
 from forecast.model.train import train
 

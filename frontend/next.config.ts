@@ -16,8 +16,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // No `output: "standalone"` for now — Vercel handles its own bundling.
-  // If we ever self-host, switching to "standalone" gives a portable build.
+  // "standalone" emits a self-contained server bundle at
+  // .next/standalone/server.js that the Dockerfile copies. On Vercel the
+  // flag is a no-op — Vercel does its own bundling — so it's safe to
+  // leave on both for self-hosted docker-compose and for Vercel deploys.
+  output: "standalone",
 };
 
 export default nextConfig;

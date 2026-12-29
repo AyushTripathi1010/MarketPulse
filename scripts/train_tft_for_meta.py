@@ -13,8 +13,6 @@ import logging
 from pathlib import Path
 
 import pandas as pd
-
-from forecast.data.loader import to_training_frame
 from forecast.model.train import train
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

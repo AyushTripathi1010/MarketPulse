@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
 from backtest.data_loader import (
     FeatureFrameError,
     load_historical_features,
