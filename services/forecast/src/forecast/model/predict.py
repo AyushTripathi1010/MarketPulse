@@ -96,6 +96,8 @@ def predict_one(
     confidence_low = last_close * float(torch.exp(torch.tensor(q_low)))
     confidence_high = last_close * float(torch.exp(torch.tensor(q_high)))
 
+    attention_weights = _extract_variable_importance(model, raw.output)
+
     return Forecast(
         ticker=ticker,
         predicted_at=datetime.now(UTC),
@@ -103,6 +105,38 @@ def predict_one(
         predicted_price=predicted_price,
         confidence_low=confidence_low,
         confidence_high=confidence_high,
-        # attention_weights are a richer story we'll expose in Phase 3.
-        attention_weights={},
+        attention_weights=attention_weights,
     )
+
+
+def _extract_variable_importance(
+    model: TemporalFusionTransformer,
+    raw_output: object,
+) -> dict[str, float]:
+    """Normalized per-encoder-variable importance from TFT's interpret_output.
+
+    `interpret_output(reduction='mean')` returns `encoder_variables` — a
+    tensor of raw importance scores aligned with `model.encoder_variables`.
+    We L1-normalize so the dict sums to 1.0, which makes the weights
+    comparable across models / tickers / windows.
+
+    The forecast-quality grader uses these as:
+      - `attn_top_feature_weight` = max importance across all encoder vars
+      - `attn_sentiment_share`   = sum of importance for keys containing 'sentiment'
+
+    Returns an empty dict (safe default — grader coerces to 0) if interpret
+    fails for any reason. Downstream code already handles the empty case.
+    """
+    try:
+        interp = model.interpret_output(raw_output, reduction="mean")
+        importances = interp.get("encoder_variables")
+        if importances is None:
+            return {}
+        values = importances.detach().cpu().tolist()
+        total = sum(abs(v) for v in values)
+        if total <= 0:
+            return {}
+        names = list(model.encoder_variables)
+        return {name: float(v) / total for name, v in zip(names, values, strict=False)}
+    except Exception:  # noqa: BLE001 — interpretation is best-effort decoration
+        return {}

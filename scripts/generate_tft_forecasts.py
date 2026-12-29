@@ -64,7 +64,11 @@ def main() -> None:
             interval_width_rel = (fc.confidence_high - fc.confidence_low) / max(fc.predicted_price, 1e-9)
             point_vs_last_rel = (fc.predicted_price - last_close) / max(last_close, 1e-9)
 
-            # Attention features — empty dict in current TFT output so these are placeholders.
+            # Attention features — TFT's interpret_output gives per-variable
+            # importance (normalized to sum to 1 in predict.py). attn_top is
+            # the max encoder-variable importance; attn_sent sums importance
+            # across any encoder variable whose name contains 'sentiment'.
+            # Both 0 if interpretation failed or the encoder has no vars yet.
             attn = fc.attention_weights or {}
             attn_top = max(attn.values(), default=0.0)
             attn_sent = sum(v for k, v in attn.items() if "sentiment" in k.lower())

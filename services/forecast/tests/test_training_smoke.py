@@ -69,3 +69,22 @@ def test_train_then_predict_endtoend(
     # the model is producing inverted quantiles, which means we're reading
     # the wrong tensor dimension somewhere in predict.py.
     assert forecast.confidence_low <= forecast.predicted_price <= forecast.confidence_high
+
+    # Attention weights (variable importance from interpret_output) must
+    # populate the dict — not the empty {} they used to be. The forecast-
+    # quality grader downstream uses these for `attn_top_feature_weight`
+    # and `attn_sentiment_share`; if the dict is empty those features
+    # collapse to 0 permanently, crippling the meta-predictor.
+    assert isinstance(forecast.attention_weights, dict)
+    assert len(forecast.attention_weights) > 0, (
+        "TFT.interpret_output should produce at least one encoder-variable "
+        "importance; empty dict indicates the extraction broke."
+    )
+    # Weights are L1-normalized to sum to 1 — asserting approximately because
+    # float32 round-off can leave ~1e-6 drift.
+    total = sum(forecast.attention_weights.values())
+    assert abs(total - 1.0) < 1e-3, f"importance weights should sum to 1; got {total}"
+    # Every key is a string, every value is a non-negative float.
+    for key, val in forecast.attention_weights.items():
+        assert isinstance(key, str) and key
+        assert isinstance(val, float) and val >= 0

@@ -4,7 +4,7 @@
 
 > It's not "I trained a model". It's "I built a system that trains, critiques, and retrains itself, with observability over every decision and a backtest that proves it on out-of-sample data."
 
-[![Tests](https://img.shields.io/badge/tests-215%20passing-brightgreen)]()
+[![Tests](https://img.shields.io/badge/tests-244%20passing-brightgreen)]()
 [![Python](https://img.shields.io/badge/python-3.12-blue)]()
 [![Stack](https://img.shields.io/badge/stack-FastAPI%20%7C%20PyTorch%20%7C%20LangGraph%20%7C%20Next.js-orange)]()
 [![License](https://img.shields.io/badge/license-personal--portfolio-lightgrey)]()
